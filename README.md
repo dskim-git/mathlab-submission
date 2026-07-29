@@ -178,7 +178,7 @@ npm install
 
 ### 2. 환경변수
 
-루트에 `.env.local` 생성:
+루트의 `.env.example`을 복사하여 `.env.local`을 생성:
 
 ```env
 # Supabase 프로젝트 Settings → API 에서 값을 복사해 채워주세요.
@@ -189,6 +189,7 @@ SUPABASE_SERVICE_ROLE_KEY=<your-service-role-secret>   # 서버 admin 라우트�
 # 선택
 NEXT_PUBLIC_SYNTH_EMAIL_DOMAIN=<your-synth-email-domain>  # 합성 이메일 도메인 (코드에 기본값 있음)
 ANTHROPIC_API_KEY=<your-anthropic-api-key>             # AI 세특 기능 사용 시
+TZ=Asia/Seoul
 ```
 
 > **주의** — 실제 키를 README·이슈·PR·스크린샷에 절대 붙여넣지 마세요. 만약 실수로 노출하면 즉시 키를 회전하세요(Supabase 새 secret 키 발급 / Anthropic 콘솔에서 revoke).
