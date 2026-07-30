@@ -21,7 +21,7 @@ export default function SiteFooter() {
   return (
     <footer className="mt-10 border-t border-indigo-400/15 px-4 py-5 text-center text-xs leading-7 text-slate-400">
       <p>
-        © 2026 MathLab. All rights reserved. &nbsp;|&nbsp; 개인정보책임자: 김대섭 교사 (휘문고등학교) &nbsp;|&nbsp; 문의: 02-500-9513
+        © 2026 MathLab. All rights reserved. &nbsp;|&nbsp; 개인정보책임자: OOO 교사 (OOOO학교) &nbsp;|&nbsp; 문의: OOO-OOOO-OOOO
       </p>
       <button
         type="button"
@@ -150,11 +150,11 @@ function PrivacyPolicyBody() {
       <Section title="제8조 (개인정보 보호책임자)">
         <p>본 서비스는 개인정보 처리에 관한 업무를 총괄하여 책임지고, 개인정보 처리와 관련한 정보주체의 불만처리 및 피해구제 등을 위하여 아래와 같이 개인정보 보호책임자를 지정하고 있습니다.</p>
         <ul className="ml-4 list-disc">
-          <li><b>성명</b>: 김대섭 (개발자)</li>
-          <li><b>소속</b>: 휘문고등학교</li>
+          <li><b>성명</b>: OOO (개발자)</li>
+          <li><b>소속</b>: OOOO학교</li>
           <li><b>직위</b>: 교사</li>
           <li>
-            <b>연락처</b>: 02-500-9513 (학교 교무실)
+            <b>연락처</b>: OOO-OOOO-OOOO (학교 교무실)
             <br />
             <span className="text-slate-500">※ 개인정보 보호를 위해 교사의 개인 휴대전화 번호는 기재하지 않습니다.</span>
           </li>
