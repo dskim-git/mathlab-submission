@@ -1,10 +1,10 @@
 /**
  * 레거시 진도표 시트 import — 4개 탭 → 새 앱 테이블.
  *
- *   진도표      → progress_tracker (teacher=daesobi)
- *   시간표설정  → daily_class_overrides (action='add', teacher=daesobi)
+ *   진도표      → progress_tracker (teacher=demo_teacher1)
+ *   시간표설정  → daily_class_overrides (action='add', teacher=demo_teacher1)
  *   방문기록    → login_logs (profile_id, log_date upsert)
- *   세특사용량  → ai_usage_log (teacher=daesobi)
+ *   세특사용량  → ai_usage_log (teacher=demo_teacher1)
  *
  * 학반 컬럼 형식: "1학년 9반 (공통수)" / "2학년 9반 (확률과통)"
  * → grade/class_number 추출 + 약어 → subjects 마스터 이름 매핑.
@@ -12,7 +12,7 @@
  * 실행:
  *   npx tsx scripts/import/progress.ts --dry-run
  *   npx tsx scripts/import/progress.ts
- *   npx tsx scripts/import/progress.ts --reset           # 4 테이블 모두 wipe (daesobi 행만)
+ *   npx tsx scripts/import/progress.ts --reset           # 4 테이블 모두 wipe (demo_teacher1 행만)
  *   npx tsx scripts/import/progress.ts --only=progress   # 특정 탭만
  *
  * 환경: NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY.
@@ -38,9 +38,10 @@ const onlyArg = process.argv.find((a) => a.startsWith("--only="));
 const ONLY = onlyArg ? onlyArg.slice("--only=".length) : null;
 // null = 전부 / "progress" "daymeta" "schedule" "visits" "sebteuk" "permissions" "weekly"
 
-const PROGRESS_SHEET_ID = "13dDQ4LAHfOA4poxhD6IZ8RI3OkTrryGOUOjNRAzMhOo";
+// 실제 시트 ID 는 제출본에서 제거 — 실행 시 환경변수로 주입.
+const PROGRESS_SHEET_ID = process.env.LEGACY_PROGRESS_SHEET_ID ?? "<GOOGLE_SHEET_ID>";
 const SCHOOL_YEAR = 2026;
-const DAESOBI_LOGIN_ID = "daesobi";
+const DEMO_TEACHER_LOGIN_ID = "demo_teacher1";
 
 const TAB_PROGRESS = "진도표";
 const TAB_SCHEDULE = "시간표설정";
@@ -108,21 +109,21 @@ function parseDate(raw: unknown): string | null {
   return iso ? iso.slice(0, 10) : null;
 }
 
-async function getDaesobiProfileId(sb: SupabaseClient): Promise<string> {
+async function getDemoTeacherProfileId(sb: SupabaseClient): Promise<string> {
   const { data } = await sb
     .from("profiles")
     .select("id")
-    .eq("login_id", DAESOBI_LOGIN_ID)
+    .eq("login_id", DEMO_TEACHER_LOGIN_ID)
     .maybeSingle();
   const id = (data as { id: string } | null)?.id;
-  if (!id) throw new Error(`daesobi 계정 없음 — users import 먼저`);
+  if (!id) throw new Error(`demo_teacher1 계정 없음 — users import 먼저`);
   return id;
 }
 
 // ═════════════════════════════════════════════════════════════
 // 1) 진도표 → progress_tracker
 // ═════════════════════════════════════════════════════════════
-async function importProgress(sb: SupabaseClient, daesobiId: string, ws: XLSX.WorkSheet) {
+async function importProgress(sb: SupabaseClient, demoTeacherId: string, ws: XLSX.WorkSheet) {
   console.log("\n=== 진도표 → progress_tracker ===");
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: "" });
   if (rows.length === 0) {
@@ -157,7 +158,7 @@ async function importProgress(sb: SupabaseClient, daesobiId: string, ws: XLSX.Wo
       const topic = String(row[cc.h] ?? "").trim();
       if (!topic) continue;
       batch.push({
-        teacher_id: daesobiId,
+        teacher_id: demoTeacherId,
         school_year: SCHOOL_YEAR,
         date,
         grade: cc.parsed.grade,
@@ -187,7 +188,7 @@ async function importProgress(sb: SupabaseClient, daesobiId: string, ws: XLSX.Wo
 //      시트의 "비고" 컬럼은 한 일자에 하나 — 모든 학반에 동일 적용되는
 //      날짜 단위 메모이므로 daily_schedule_meta.notes 로 저장한다.
 // ═════════════════════════════════════════════════════════════
-async function importDailyMeta(sb: SupabaseClient, daesobiId: string, ws: XLSX.WorkSheet) {
+async function importDailyMeta(sb: SupabaseClient, demoTeacherId: string, ws: XLSX.WorkSheet) {
   console.log("\n=== 진도표 비고 → daily_schedule_meta (일자별) ===");
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: "" });
   const seen = new Set<string>();
@@ -204,7 +205,7 @@ async function importDailyMeta(sb: SupabaseClient, daesobiId: string, ws: XLSX.W
     if (!memo) continue;
     if (seen.has(date)) continue;
     seen.add(date);
-    batch.push({ teacher_id: daesobiId, date, is_off: false, notes: memo });
+    batch.push({ teacher_id: demoTeacherId, date, is_off: false, notes: memo });
   }
   console.log(`  배치 ${batch.length}건 (일자별 단일)`);
   if (DRY_RUN || batch.length === 0) return;
@@ -218,7 +219,7 @@ async function importDailyMeta(sb: SupabaseClient, daesobiId: string, ws: XLSX.W
 // ═════════════════════════════════════════════════════════════
 // 2) 시간표설정 → daily_class_overrides
 // ═════════════════════════════════════════════════════════════
-async function importSchedule(sb: SupabaseClient, daesobiId: string, ws: XLSX.WorkSheet) {
+async function importSchedule(sb: SupabaseClient, demoTeacherId: string, ws: XLSX.WorkSheet) {
   console.log("\n=== 시간표설정 → daily_class_overrides ===");
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: "" });
   const batch: Array<{
@@ -244,7 +245,7 @@ async function importSchedule(sb: SupabaseClient, daesobiId: string, ws: XLSX.Wo
       continue;
     }
     batch.push({
-      teacher_id: daesobiId,
+      teacher_id: demoTeacherId,
       date,
       grade: parsed.grade,
       class_number: parsed.classNumber,
@@ -325,7 +326,7 @@ async function importVisits(sb: SupabaseClient, ws: XLSX.WorkSheet) {
 // ═════════════════════════════════════════════════════════════
 // 4) 세특사용량 → ai_usage_log
 // ═════════════════════════════════════════════════════════════
-async function importSebteukUsage(sb: SupabaseClient, daesobiId: string, ws: XLSX.WorkSheet) {
+async function importSebteukUsage(sb: SupabaseClient, demoTeacherId: string, ws: XLSX.WorkSheet) {
   console.log("\n=== 세특사용량 → ai_usage_log ===");
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: "" });
   const batch: Array<{
@@ -344,7 +345,7 @@ async function importSebteukUsage(sb: SupabaseClient, daesobiId: string, ws: XLS
     const model = String(row["모델"] ?? "").trim();
     if (!model) continue;
     batch.push({
-      teacher_id: daesobiId,
+      teacher_id: demoTeacherId,
       feature: "sebteuk",
       model,
       input_tokens: Number(row["입력토큰"] ?? 0) || 0,
@@ -364,19 +365,19 @@ async function importSebteukUsage(sb: SupabaseClient, daesobiId: string, ws: XLS
 
 // ═════════════════════════════════════════════════════════════
 // 5) 자동 추정: progress_tracker → teacher_permissions
-//    daesobi 의 진도표에 등장한 (grade, class, subject) 유니크 조합을
+//    demo_teacher1 의 진도표에 등장한 (grade, class, subject) 유니크 조합을
 //    teacher_permissions 에 일괄 등록. 이미 있으면 ignoreDuplicates.
 // ═════════════════════════════════════════════════════════════
-async function deriveTeacherPermissions(sb: SupabaseClient, daesobiId: string) {
+async function deriveTeacherPermissions(sb: SupabaseClient, demoTeacherId: string) {
   console.log("\n=== teacher_permissions 자동 추정 (progress_tracker 기반) ===");
 
-  // daesobi 의 teachers 행 확인 / 생성
+  // demo_teacher1 의 teachers 행 확인 / 생성
   let teacherRowId: string | null = null;
   {
     const { data } = await sb
       .from("teachers")
       .select("id")
-      .eq("profile_id", daesobiId)
+      .eq("profile_id", demoTeacherId)
       .maybeSingle();
     teacherRowId = (data as { id: string } | null)?.id ?? null;
   }
@@ -386,7 +387,7 @@ async function deriveTeacherPermissions(sb: SupabaseClient, daesobiId: string) {
     } else {
       const { data, error } = await sb
         .from("teachers")
-        .insert({ profile_id: daesobiId })
+        .insert({ profile_id: demoTeacherId })
         .select("id")
         .single();
       if (error) {
@@ -404,7 +405,7 @@ async function deriveTeacherPermissions(sb: SupabaseClient, daesobiId: string) {
   const { data: progRows, error: progErr } = await sb
     .from("progress_tracker")
     .select("grade, class_number, subject")
-    .eq("teacher_id", daesobiId);
+    .eq("teacher_id", demoTeacherId);
   if (progErr) {
     console.log(`  ❌ progress_tracker 조회 실패: ${progErr.message}`);
     return;
@@ -445,12 +446,12 @@ async function deriveTeacherPermissions(sb: SupabaseClient, daesobiId: string) {
 // ═════════════════════════════════════════════════════════════
 const WEEKLY_THRESHOLD = 3;
 
-async function deriveWeeklySchedule(sb: SupabaseClient, daesobiId: string) {
+async function deriveWeeklySchedule(sb: SupabaseClient, demoTeacherId: string) {
   console.log("\n=== weekly_schedule 자동 추정 (progress_tracker 기반) ===");
   const { data: rows, error } = await sb
     .from("progress_tracker")
     .select("date, grade, class_number, subject")
-    .eq("teacher_id", daesobiId);
+    .eq("teacher_id", demoTeacherId);
   if (error) {
     console.log(`  ❌ progress_tracker 조회 실패: ${error.message}`);
     return;
@@ -503,7 +504,7 @@ async function deriveWeeklySchedule(sb: SupabaseClient, daesobiId: string) {
   if (DRY_RUN || candidates.length === 0) return;
 
   const batch = candidates.map((c) => ({
-    teacher_id: daesobiId,
+    teacher_id: demoTeacherId,
     day_of_week: c.day_of_week,
     grade: c.grade,
     class_number: c.class_number,
@@ -529,15 +530,15 @@ async function main() {
   const sb = createClient(SUPABASE_URL!, SERVICE_ROLE!, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-  const daesobiId = await getDaesobiProfileId(sb);
-  console.log(`daesobi profile_id = ${daesobiId}`);
+  const demoTeacherId = await getDemoTeacherProfileId(sb);
+  console.log(`demo_teacher1 profile_id = ${demoTeacherId}`);
 
   if (RESET && !DRY_RUN) {
-    console.log("\n🧹 RESET — daesobi 의 progress/daymeta/schedule/sebteuk wipe");
-    await sb.from("progress_tracker").delete().eq("teacher_id", daesobiId);
-    await sb.from("daily_schedule_meta").delete().eq("teacher_id", daesobiId);
-    await sb.from("daily_class_overrides").delete().eq("teacher_id", daesobiId);
-    await sb.from("ai_usage_log").delete().eq("teacher_id", daesobiId);
+    console.log("\n🧹 RESET — demo_teacher1 의 progress/daymeta/schedule/sebteuk wipe");
+    await sb.from("progress_tracker").delete().eq("teacher_id", demoTeacherId);
+    await sb.from("daily_schedule_meta").delete().eq("teacher_id", demoTeacherId);
+    await sb.from("daily_class_overrides").delete().eq("teacher_id", demoTeacherId);
+    await sb.from("ai_usage_log").delete().eq("teacher_id", demoTeacherId);
     // login_logs 는 dedupe upsert 라 굳이 wipe 안 함.
   }
 
@@ -546,17 +547,17 @@ async function main() {
 
   if (ONLY === null || ONLY === "progress") {
     const ws = wb.Sheets[TAB_PROGRESS];
-    if (ws) await importProgress(sb, daesobiId, ws);
+    if (ws) await importProgress(sb, demoTeacherId, ws);
     else console.log(`⚠ ${TAB_PROGRESS} 탭 없음`);
   }
   if (ONLY === null || ONLY === "daymeta") {
     const ws = wb.Sheets[TAB_PROGRESS];
-    if (ws) await importDailyMeta(sb, daesobiId, ws);
+    if (ws) await importDailyMeta(sb, demoTeacherId, ws);
     else console.log(`⚠ ${TAB_PROGRESS} 탭 없음`);
   }
   if (ONLY === null || ONLY === "schedule") {
     const ws = wb.Sheets[TAB_SCHEDULE];
-    if (ws) await importSchedule(sb, daesobiId, ws);
+    if (ws) await importSchedule(sb, demoTeacherId, ws);
     else console.log(`⚠ ${TAB_SCHEDULE} 탭 없음`);
   }
   if (ONLY === null || ONLY === "visits") {
@@ -566,14 +567,14 @@ async function main() {
   }
   if (ONLY === null || ONLY === "sebteuk") {
     const ws = wb.Sheets[TAB_SEBTEUK];
-    if (ws) await importSebteukUsage(sb, daesobiId, ws);
+    if (ws) await importSebteukUsage(sb, demoTeacherId, ws);
     else console.log(`⚠ ${TAB_SEBTEUK} 탭 없음`);
   }
   if (ONLY === null || ONLY === "permissions") {
-    await deriveTeacherPermissions(sb, daesobiId);
+    await deriveTeacherPermissions(sb, demoTeacherId);
   }
   if (ONLY === null || ONLY === "weekly") {
-    await deriveWeeklySchedule(sb, daesobiId);
+    await deriveWeeklySchedule(sb, demoTeacherId);
   }
 
   console.log("\n✅ 완료");

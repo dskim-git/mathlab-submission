@@ -37,13 +37,14 @@ if (!SUPABASE_URL || !SERVICE_ROLE) {
 const DRY_RUN = process.argv.includes("--dry-run");
 const RESET = process.argv.includes("--reset");
 
+// 실제 시트 ID 는 제출본에서 제거 — 실행 시 환경변수로 주입.
 const SHEETS = [
   {
-    id: "1HESVclXf1iBlKLHLYgj00eQkLfmOTb9tw763NEkjOgA",
+    id: process.env.LEGACY_COMMON_SHEET_ID ?? "<GOOGLE_SHEET_ID>",
     subject: "공통수학",
   },
   {
-    id: "1GXT4sYZfsrJZUadiCYQ8l2Yfl265G0P8bkVM6vc60PA",
+    id: process.env.LEGACY_PROB_SHEET_ID ?? "<GOOGLE_SHEET_ID>",
     subject: "확률과통계",
   },
 ];

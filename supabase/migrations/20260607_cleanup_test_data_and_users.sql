@@ -3,12 +3,12 @@
 --
 -- 보존 사용자(4명):
 --   - admin       (관리자)   profile/auth id = 5ebe16f0-d780-4ebd-a35d-401b6c9f808b
---   - pyopyo      (표선생, 교사)            16b9c3ab-2ca5-4818-97bd-08c8c2e8b0ad
---   - heyheidi    (성윤, 교사)              21d0a5af-aed3-4344-81ed-a30e2d0080d7
+--   - teacher_a      (OOO, 교사)            16b9c3ab-2ca5-4818-97bd-08c8c2e8b0ad
+--   - teacher_b    (OOO, 교사)              21d0a5af-aed3-4344-81ed-a30e2d0080d7
 --   - 202620602   (홍길동, 학생)            3637bbd0-b518-4557-899f-4d61f8b5b4ab
 --
 -- 삭제 사용자(3명):
---   - test        (김선생, 교사)
+--   - test        (OOO, 교사)
 --   - 202630102   (정순이, 학생)
 --   - 202610301   (이영희, 학생)
 --
@@ -56,8 +56,8 @@ delete from public.student_roster;
 delete from public.profiles
 where id not in (
   '5ebe16f0-d780-4ebd-a35d-401b6c9f808b'::uuid,  -- admin (관리자)
-  '16b9c3ab-2ca5-4818-97bd-08c8c2e8b0ad'::uuid,  -- pyopyo (표선생, 교사)
-  '21d0a5af-aed3-4344-81ed-a30e2d0080d7'::uuid,  -- heyheidi (성윤, 교사)
+  '16b9c3ab-2ca5-4818-97bd-08c8c2e8b0ad'::uuid,  -- teacher_a (OOO, 교사)
+  '21d0a5af-aed3-4344-81ed-a30e2d0080d7'::uuid,  -- teacher_b (OOO, 교사)
   '3637bbd0-b518-4557-899f-4d61f8b5b4ab'::uuid   -- 홍길동 (학생)
 );
 

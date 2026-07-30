@@ -3,7 +3,7 @@
 작성일: 2026-05-27
 관련: `docs/mathlab_renewal_development_plan_v1.md`, `docs/activity_reflection_design_memo.md`
 
-기존 Streamlit 앱(`dskim-git/math`, 로컬 `C:/git-math/math`)의 미니활동을 새 Next.js 앱으로
+기존 Streamlit 앱(`<GitHub 계정>/math`, 로컬 `C:/git-math/math`)의 미니활동을 새 Next.js 앱으로
 이식할 때 따르는 원칙과 기술 패턴을 정리한다.
 
 ---

@@ -5,7 +5,7 @@
 ```text
 Production:  https://mathelab.vercel.app
 Stack:       Next.js 16 · React 19 · TypeScript · Tailwind v4 · Supabase
-Repository:  github.com/dskim-git/mathlab
+Repository:  <GitHub 계정>/mathlab
 ```
 
 ---

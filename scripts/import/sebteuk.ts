@@ -9,7 +9,7 @@
  * 매핑:
  *   - 학번(9자리) → students.student_login_id → students.id
  *   - school_year = 학번 첫 4자리
- *   - teacher_id   = daesobi (profiles.login_id='daesobi')
+ *   - teacher_id   = demo_teacher1 (profiles.login_id='demo_teacher1')
  *   - body         = 한 과목만이면 "[과목]\n<세특>", 두 과목이면 둘 다 합침
  *   - status       = 'finalized'
  *   - finalized_at = 두 과목 중 가장 최근 저장시각 (created_at 동일)
@@ -17,7 +17,7 @@
  * 실행:
  *   npx tsx scripts/import/sebteuk.ts --dry-run
  *   npx tsx scripts/import/sebteuk.ts
- *   npx tsx scripts/import/sebteuk.ts --reset   # daesobi 의 기존 sebteuk_drafts wipe 후 INSERT
+ *   npx tsx scripts/import/sebteuk.ts --reset   # demo_teacher1 의 기존 sebteuk_drafts wipe 후 INSERT
  *
  * 환경: NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (.env.local).
  */
@@ -39,12 +39,13 @@ if (!SUPABASE_URL || !SERVICE_ROLE) {
 const DRY_RUN = process.argv.includes("--dry-run");
 const RESET = process.argv.includes("--reset");
 
-const DAESOBI_LOGIN_ID = "daesobi";
+const DEMO_TEACHER_LOGIN_ID = "demo_teacher1";
 const TAB = "세특기록";
 
+// 실제 시트 ID 는 제출본에서 제거 — 실행 시 환경변수로 주입.
 const SHEETS = [
-  { id: "1HESVclXf1iBlKLHLYgj00eQkLfmOTb9tw763NEkjOgA", subject: "공통수학" },
-  { id: "1GXT4sYZfsrJZUadiCYQ8l2Yfl265G0P8bkVM6vc60PA", subject: "확률과통계" },
+  { id: process.env.LEGACY_COMMON_SHEET_ID ?? "<GOOGLE_SHEET_ID>", subject: "공통수학" },
+  { id: process.env.LEGACY_PROB_SHEET_ID ?? "<GOOGLE_SHEET_ID>", subject: "확률과통계" },
 ];
 
 async function fetchWorkbook(sheetId: string): Promise<XLSX.WorkBook> {
@@ -66,14 +67,14 @@ function parseTimestamp(raw: unknown): string | null {
   return isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-async function getDaesobiProfileId(sb: SupabaseClient): Promise<string> {
+async function getDemoTeacherProfileId(sb: SupabaseClient): Promise<string> {
   const { data } = await sb
     .from("profiles")
     .select("id")
-    .eq("login_id", DAESOBI_LOGIN_ID)
+    .eq("login_id", DEMO_TEACHER_LOGIN_ID)
     .maybeSingle();
   const id = (data as { id: string } | null)?.id;
-  if (!id) throw new Error("daesobi 계정 없음");
+  if (!id) throw new Error("demo_teacher1 계정 없음");
   return id;
 }
 
@@ -113,18 +114,18 @@ async function main() {
   const sb = createClient(SUPABASE_URL!, SERVICE_ROLE!, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-  const daesobiId = await getDaesobiProfileId(sb);
-  console.log(`daesobi profile_id = ${daesobiId}`);
+  const demoTeacherId = await getDemoTeacherProfileId(sb);
+  console.log(`demo_teacher1 profile_id = ${demoTeacherId}`);
 
   const studentMap = await loadStudentMap(sb);
   console.log(`students 로드: ${studentMap.size}건 (login_id+code 키)`);
 
   if (RESET && !DRY_RUN) {
-    console.log("\n🧹 RESET — daesobi 의 sebteuk_drafts wipe");
+    console.log("\n🧹 RESET — demo_teacher1 의 sebteuk_drafts wipe");
     const { error } = await sb
       .from("sebteuk_drafts")
       .delete()
-      .eq("teacher_id", daesobiId);
+      .eq("teacher_id", demoTeacherId);
     if (error) console.log(`  ❌ ${error.message}`);
     else console.log("  ✅ done");
   }
@@ -206,7 +207,7 @@ async function main() {
         .sort()
         .slice(-1)[0] ?? null;
     batch.push({
-      teacher_id: daesobiId,
+      teacher_id: demoTeacherId,
       student_id: c.student_id,
       school_year: c.school_year,
       body,

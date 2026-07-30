@@ -38,7 +38,8 @@ if (!SUPABASE_URL || !SERVICE_ROLE) {
 const DRY_RUN = process.argv.includes("--dry-run");
 const RESET = process.argv.includes("--reset");
 
-const SURVEY_SHEET_ID = "14rvZ-si-ZtUMnmzhQ6wl_IRwc9XO0M4HNFvfzsNp56g";
+// 실제 시트 ID 는 제출본에서 제거 — 실행 시 환경변수로 주입.
+const SURVEY_SHEET_ID = process.env.LEGACY_SURVEY_SHEET_ID ?? "<GOOGLE_SHEET_ID>";
 
 // 시트 탭 이름
 const TAB_CONFIG = "survey_config";

@@ -2,7 +2,7 @@
 
 작성일: 2026-05-24
 관련 프로젝트: MathLab 수학 웹앱 리뉴얼
-관련 레포지토리: `dskim-git/mathlab`
+관련 레포지토리: `<GitHub 계정>/mathlab`
 배포 주소: `https://mathelab.vercel.app/`
 
 > 이 문서는 구현 전 **방향 합의용 설계 메모**다. 실제 구현은 이 문서의 결정을 확정한 뒤 작은 단계(H-1, H-2 …)로 진행한다.
@@ -229,9 +229,9 @@ Phase 5: 레거시 responses 정리/아카이브, 최종 점검
 
 ## 13. 기존 Streamlit 회원·로그인 구조 반영
 
-기존 Streamlit 앱(`dskim-git/math`)의 회원/로그인 구조를 정리하고, 새 MathLab(Supabase Auth + RLS)으로 어떻게 옮길지 설계한다.
+기존 Streamlit 앱(`<GitHub 계정>/math`)의 회원/로그인 구조를 정리하고, 새 MathLab(Supabase Auth + RLS)으로 어떻게 옮길지 설계한다.
 
-### 13.1 기존 구조 요약 (원본 코드 `dskim-git/math` 확인 결과)
+### 13.1 기존 구조 요약 (원본 코드 `<GitHub 계정>/math` 확인 결과)
 
 저장소는 **Google Sheets**(gspread, 서비스계정, 300초 캐시). 핵심 모듈은 `auth_utils.py`, `pages/97_회원관리.py`.
 
@@ -269,7 +269,7 @@ Phase 5: 레거시 responses 정리/아카이브, 최종 점검
 - 학년권한: 학년별 허용 과목(학생용)
 - 그룹권한: 그룹별 허용 과목
 - 그룹수업권한: 그룹+교과별 허용 단원(세부)
-- ⭐ **교사 = 별도 역할이 아니라 특정 그룹(`MATH_TEACHER_GROUP` = "휘문고 수학과")에 속한 일반인.** 교사 설정(`과목설정`)에 과목별 담당 `{grades:[], classes:[], sheet_id}` 지정 → 담당 학급/과목 관리·승인 권한(`get_teacher_managed_classes`, `is_math_teacher`).
+- ⭐ **교사 = 별도 역할이 아니라 특정 그룹(`MATH_TEACHER_GROUP` = "OOOO학교 수학과")에 속한 일반인.** 교사 설정(`과목설정`)에 과목별 담당 `{grades:[], classes:[], sheet_id}` 지정 → 담당 학급/과목 관리·승인 권한(`get_teacher_managed_classes`, `is_math_teacher`).
 
 ### 13.2 새 구조로의 반영(매핑)
 
@@ -286,7 +286,7 @@ Phase 5: 레거시 responses 정리/아카이브, 최종 점검
 
 ### 13.3 역할 모델 정리
 
-**원본 확인 결과 핵심**: 기존 앱에는 별도 "교사" 역할이 없었다. **교사 = 특정 그룹(휘문고 수학과)에 속한 일반인**이고, 담당 범위는 `과목설정`(`{과목: {grades, classes}}`)으로 지정됐다. 즉 원본은 사실상 **(나) 그룹/권한 기반** 모델이다.
+**원본 확인 결과 핵심**: 기존 앱에는 별도 "교사" 역할이 없었다. **교사 = 특정 그룹(OOOO학교 수학과)에 속한 일반인**이고, 담당 범위는 `과목설정`(`{과목: {grades, classes}}`)으로 지정됐다. 즉 원본은 사실상 **(나) 그룹/권한 기반** 모델이다.
 
 - 새 앱은 이미 `profiles.role ∈ {admin, teacher, student, general}` + `teacher_permissions(teacher_id, subject, grade, class_number)`를 도입했고, 이는 원본의 `과목설정`을 **정규화한 형태**에 해당한다.
 - 정합 방향(택1, 결정 필요):
@@ -356,7 +356,7 @@ Phase 3 이후: RLS 점진 강화 (9장과 동일)
 공통: 비밀번호 본인변경/관리자 재설정 화면
 ```
 
-> 참고: 위 13.1은 원본 레포(`dskim-git/math`)의 `auth_utils.py`/`pages/97_회원관리.py`를 직접 확인해 작성했다.
+> 참고: 위 13.1은 원본 레포(`<GitHub 계정>/math`)의 `auth_utils.py`/`pages/97_회원관리.py`를 직접 확인해 작성했다.
 
 ### 13.8 확정 역할 모델 (2026-05-24 확인)
 

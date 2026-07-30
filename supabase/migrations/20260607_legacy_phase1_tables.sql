@@ -193,7 +193,7 @@ create table if not exists public.legacy_users_audit (
   id              uuid primary key default gen_random_uuid(),
   legacy_login_id text,
   legacy_name     text,
-  legacy_group    text,                  -- '학생' / '휘문고 수학과' / '영재(260321)' 등
+  legacy_group    text,                  -- '학생' / 'OOOO학교 수학과' / '영재(260321)' 등
   new_profile_id  uuid references public.profiles(id) on delete set null,
   status          text,                  -- 'imported' / 'matched_existing' / 'skipped' / 'failed'
   note            text,

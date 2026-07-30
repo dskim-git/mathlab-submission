@@ -6,14 +6,14 @@
  *      → 트리거(handle_new_auth_user)가 명렬표 매칭 후 profiles+students 자동 생성
  *      → must_change_password=true 업데이트
  *   2) 일반인 탭 CSV fetch → 그룹에 따라 분기:
- *      - "휘문고 수학과" → role=teacher + 휘문고 그룹 멤버 + 9 교과 (그룹은 미리 생성)
- *      - "영재(...)"    → role=general + 영재 그룹 멤버 + 영재 교과
- *   3) daesobi(김대섭) 교사 계정 신규 생성 — 옛 진도표 owner 로 쓸 자리
+ *      - "OOOO학교 수학과" → role=teacher + 수학과 그룹 멤버 + 9 교과 (그룹은 미리 생성)
+ *      - "영재(...)"      → role=general + 영재 그룹 멤버 + 영재 교과
+ *   3) demo_teacher1 교사 계정 신규 생성 — 옛 진도표 owner 로 쓸 자리
  *   4) 모든 결과를 legacy_users_audit 에 기록
  *
  * 스킵 규칙:
- *   - 학생 탭의 김대섭(학번 20000, 10000) — 테스트 계정, 사용자 결정
- *   - 일반인 탭의 j9heeyun(성윤) — 이미 새 앱에 heyheidi 로 가입됨
+ *   - 학생 탭의 테스트 계정(학번 20000, 10000) — 사용자 결정
+ *   - 일반인 탭의 중복 가입 계정 — 이미 새 앱에 다른 login_id 로 가입됨
  *   - 새 앱에 이미 같은 login_id 가 있으면 'matched_existing' 으로 audit
  *
  * 실행:
@@ -43,22 +43,22 @@ const TEMP_PASSWORD = "11111111";
 const EMAIL_DOMAIN = process.env.NEXT_PUBLIC_SYNTH_EMAIL_DOMAIN ?? "mathlab.app";
 const SCHOOL_YEAR = 2026;
 
-// --only=students|general|daesobi 로 특정 단계만 실행 (재실행 시).
+// --only=students|general|teacher 로 특정 단계만 실행 (재실행 시).
 const onlyArg = process.argv.find((a) => a.startsWith("--only="));
 const ONLY = onlyArg ? onlyArg.slice("--only=".length) : null; // null=전부
 
-// ─── 시트 ID + gid (사용자가 알려주면 채움) ─────────────────────────────
-const USERS_SHEET_ID = "1e1A67HYErUeZX1y3cdemSNSswiDk0M4FRUN7ONMqkBU";
-const STUDENT_TAB_GID = "1748289468";  // 학생 탭
-const GENERAL_TAB_GID = "886396050";   // 일반인 탭
+// ─── 시트 ID + gid (실제 값은 제출본에서 제거 — 실행 시 환경변수로 주입) ──
+const USERS_SHEET_ID = process.env.LEGACY_USERS_SHEET_ID ?? "<GOOGLE_SHEET_ID>";
+const STUDENT_TAB_GID = process.env.LEGACY_STUDENT_TAB_GID ?? "0";  // 학생 탭
+const GENERAL_TAB_GID = process.env.LEGACY_GENERAL_TAB_GID ?? "0";  // 일반인 탭
 
 // ─── 스킵 규칙 ─────────────────────────────────────────────────────────
-const SKIP_STUDENT_HAKBEONS = new Set(["20000", "10000"]); // 김대섭 테스트 계정
-const SKIP_GENERAL_LOGIN_IDS = new Set(["j9heeyun"]);      // 성윤 (이미 heyheidi)
+const SKIP_STUDENT_HAKBEONS = new Set(["20000", "10000"]); // 테스트 계정
+const SKIP_GENERAL_LOGIN_IDS = new Set(["legacy_dup_user"]); // 중복 가입 계정
 
-// ─── daesobi 신규 교사 (별도 생성) ─────────────────────────────────────
-const DAESOBI_LOGIN_ID = "daesobi";
-const DAESOBI_NAME = "김대섭";
+// ─── 데모 교사 (별도 생성) ─────────────────────────────────────────────
+const DEMO_TEACHER_LOGIN_ID = "demo_teacher1";
+const DEMO_TEACHER_NAME = "김수학";
 
 // ─── 그룹 정의 ─────────────────────────────────────────────────────────
 type GroupSpec = {
@@ -69,8 +69,8 @@ type GroupSpec = {
 };
 const GROUP_SPECS: GroupSpec[] = [
   {
-    match: (g) => g.trim() === "휘문고 수학과",
-    groupName: "휘문고 수학과",
+    match: (g) => g.trim() === "OOOO학교 수학과",
+    groupName: "OOOO학교 수학과",
     role: "teacher",
     subjects: "all",
   },
@@ -206,8 +206,8 @@ async function importStudents(sb: SupabaseClient) {
       skip++;
       await audit(sb, { login: loginId, name, group: "학생",
         profileId: null, status: "skipped",
-        note: "테스트 계정 (김대섭 학번 20000/10000)" });
-      console.log(`  ⏭ 김대섭 테스트 계정 skip: ${hakbeon} ${name}`);
+        note: "테스트 계정 (학번 20000/10000)" });
+      console.log(`  ⏭ 테스트 계정 skip: ${hakbeon} ${name}`);
       continue;
     }
     const parsed = parseHakbeon(hakbeon);
@@ -369,8 +369,8 @@ async function importGeneral(sb: SupabaseClient, groupIds: Map<string, string>) 
       skip++;
       await audit(sb, { login: loginId, name, group,
         profileId: null, status: "skipped",
-        note: "이미 새 앱에 가입(성윤=heyheidi)" });
-      console.log(`  ⏭ ${loginId} ${name} (skip: 성윤)`);
+        note: "이미 새 앱에 다른 login_id 로 가입" });
+      console.log(`  ⏭ ${loginId} ${name} (skip: 중복 가입)`);
       continue;
     }
     const spec = GROUP_SPECS.find((s) => s.match(group));
@@ -445,23 +445,23 @@ async function importGeneral(sb: SupabaseClient, groupIds: Map<string, string>) 
   console.log(`일반인 결과: ok=${ok}, skip=${skip}, fail=${fail}`);
 }
 
-// ─── daesobi 신규 교사 생성 ────────────────────────────────────────────
-async function ensureDaesobi(sb: SupabaseClient) {
-  console.log("\n=== daesobi(김대섭) 교사 신규 생성 ===");
-  const email = `${DAESOBI_LOGIN_ID}@${EMAIL_DOMAIN}`;
+// ─── 데모 교사 신규 생성 ───────────────────────────────────────────────
+async function ensureDemoTeacher(sb: SupabaseClient) {
+  console.log("\n=== demo_teacher1 교사 신규 생성 ===");
+  const email = `${DEMO_TEACHER_LOGIN_ID}@${EMAIL_DOMAIN}`;
   if (DRY_RUN) {
-    console.log(`  [DRY] ${DAESOBI_LOGIN_ID} ${DAESOBI_NAME} → teacher`);
+    console.log(`  [DRY] ${DEMO_TEACHER_LOGIN_ID} ${DEMO_TEACHER_NAME} → teacher`);
     return;
   }
   const { data: created, error } = await sb.auth.admin.createUser({
     email,
     password: TEMP_PASSWORD,
     email_confirm: true,
-    user_metadata: { login_id: DAESOBI_LOGIN_ID, name: DAESOBI_NAME, role: "teacher" },
+    user_metadata: { login_id: DEMO_TEACHER_LOGIN_ID, name: DEMO_TEACHER_NAME, role: "teacher" },
   });
   if (error) {
     if (/already.*registered|already exists|duplicate/i.test(error.message)) {
-      console.log(`  ↩  이미 존재: ${DAESOBI_LOGIN_ID}`);
+      console.log(`  ↩  이미 존재: ${DEMO_TEACHER_LOGIN_ID}`);
     } else {
       console.log(`  ❌ ${error.message}`);
     }
@@ -476,7 +476,7 @@ async function ensureDaesobi(sb: SupabaseClient) {
     { profile_id: newId },
     { onConflict: "profile_id" }
   );
-  console.log(`  ✅ ${DAESOBI_LOGIN_ID} ${DAESOBI_NAME}`);
+  console.log(`  ✅ ${DEMO_TEACHER_LOGIN_ID} ${DEMO_TEACHER_NAME}`);
 }
 
 async function main() {
@@ -487,7 +487,7 @@ async function main() {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  // 그룹은 학생/일반인 import 전에 항상 보장 — 단 --only=daesobi 면 굳이 안 만듦.
+  // 그룹은 학생/일반인 import 전에 항상 보장 — 단 --only=teacher 면 굳이 안 만듦.
   let groupIds = new Map<string, string>();
   if (ONLY === null || ONLY === "general" || ONLY === "students") {
     console.log("\n=== 그룹 ensure ===");
@@ -500,8 +500,8 @@ async function main() {
   if (ONLY === null || ONLY === "general") {
     await importGeneral(sb, groupIds);
   }
-  if (ONLY === null || ONLY === "daesobi") {
-    await ensureDaesobi(sb);
+  if (ONLY === null || ONLY === "teacher") {
+    await ensureDemoTeacher(sb);
   }
 
   console.log("\n✅ 완료");

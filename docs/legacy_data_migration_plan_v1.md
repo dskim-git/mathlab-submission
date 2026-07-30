@@ -8,7 +8,7 @@
 ## 1. 배경 · 목표
 
 ### 1.1 기존 앱
-- Streamlit 기반 (`dskim-git/math` 리포지토리)
+- Streamlit 기반 (`<GitHub 계정>/math` 리포지토리)
 - 데이터 저장: **Google Sheets** (auth_utils.py / reflection_utils.py 등에서 시트 직접 read/write)
 - 활동·성찰 기록은 시트 여러 개(활동별·교사별 라우팅)
 

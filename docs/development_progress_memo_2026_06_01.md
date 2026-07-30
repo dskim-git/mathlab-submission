@@ -2,7 +2,7 @@
 
 작성일: 2026-06-01
 관련 프로젝트: MathLab 수학 웹앱 리뉴얼
-관련 레포지토리: `dskim-git/mathlab`
+관련 레포지토리: `<GitHub 계정>/mathlab`
 배포 주소: `https://mathelab.vercel.app/`
 시작 시점 HEAD: `fc411c6` (대시보드 리뉴얼 Step 1~8 머지 직후)
 

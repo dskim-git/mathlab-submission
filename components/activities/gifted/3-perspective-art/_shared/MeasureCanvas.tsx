@@ -2,7 +2,7 @@
 
 // 영재 단원 ③ (사진과 그림을 활용한 시선) 6활동이 공유하는 측정·작도 캔버스.
 //
-// 참고 패턴: https://github.com/dskim-git/measure (Streamlit + HTML5 Canvas 측정 앱).
+// 참고 패턴: 자체 제작 Streamlit + HTML5 Canvas 측정 앱.
 //
 // 도구 3종:
 //   * 선분 (line) — 두 점 클릭 → 거리 측정. 결과 패널에 #N + 길이(px/cm).

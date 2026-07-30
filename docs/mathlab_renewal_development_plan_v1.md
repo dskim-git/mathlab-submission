@@ -2,8 +2,8 @@
 
 작성일: 2026-05-20  
 최근 업데이트: 2026-05-24  
-새 레포지토리: `dskim-git/mathlab`  
-기존 참고 레포지토리: `dskim-git/math`  
+새 레포지토리: `<GitHub 계정>/mathlab`  
+기존 참고 레포지토리: `<GitHub 계정>/math`  
 배포 주소: `https://mathelab.vercel.app/`  
 개발 방향: 기존 Streamlit 기반 수학 수업 웹앱을 Next.js + Supabase + Vercel 기반으로 새로 구축
 
@@ -764,9 +764,9 @@ git push
 
 ## 17. 현재 결론
 
-새 앱 개발은 `dskim-git/mathlab`에서 진행한다.
+새 앱 개발은 `<GitHub 계정>/mathlab`에서 진행한다.
 
-기존 `dskim-git/math`는 현재 사용 중인 Streamlit 앱을 유지하고 참고하는 용도로 둔다.
+기존 `<GitHub 계정>/math`는 현재 사용 중인 Streamlit 앱을 유지하고 참고하는 용도로 둔다.
 
 리뉴얼 전략은 다음과 같다.
 
