@@ -1,0 +1,1695 @@
+﻿============================================================
+확률 시뮬레이터 응답·성찰 데이터 구조 조사
+생성 시각: 2026-07-30 14:24:21
+============================================================
+
+
+############################################################
+파일: components\activities\ProbabilitySimulator.tsx
+############################################################
+
+
+------------------------------------------------------------
+   75:   studentNumber,
+   76:   studentGrade,
+   77:   studentClassNumber,
+   78:   studentCode,
+   79:   allowSubmit = true,
+   80: }: ProbabilitySimulatorProps) {
+   81:   const [mode, setMode] = useState<ProbabilityMode>("coin");
+   82:   const [n, setN] = useState(30);
+   83:   const [repeats, setRepeats] = useState(1000);
+   84:   const [p, setP] = useState(0.5);
+   85:   const [result, setResult] = useState<SimulationResult | null>(null);
+   86: 
+   87:   const [reflection, setReflection] = useState("");
+   88:   const [interpretationType, setInterpretationType] = useState(
+   89:     "theory_comparison"
+   90:   );
+   91:   const [isSubmitting, setIsSubmitting] = useState(false);
+   92:   const [submitMessage, setSubmitMessage] = useState("");
+   93:   const [submitError, setSubmitError] = useState("");
+   94: 
+   95:   function resetSubmitFeedback() {
+   96:     setSubmitMessage("");
+   97:     setSubmitError("");
+   98:   }
+   99: 
+  100:   const modeDescription = useMemo(() => {
+  101:     if (mode === "coin") {
+  102:       return "각 시행에서 앞면이 나오면 성공으로 봅니다.";
+  103:     }
+  104: 
+  105:     if (mode === "dice") {
+  106:       return "각 시행에서 정한 특정 눈이 나오면 성공으로 봅니다. 성공확률은 1/6입니다.";
+  107:     }
+  108: 
+  109:     return "성공확률을 직접 정해서 베르누이 시행을 반복합니다.";
+  110:   }, [mode]);
+  111: 
+  112:   const chartData = useMemo(() => {
+
+------------------------------------------------------------
+  134:     });
+  135: 
+  136:     setResult(simulationResult);
+  137:     resetSubmitFeedback();
+  138:   }
+  139: 
+  140:   async function handleSubmitResponse() {
+  141:     if (!result) {
+  142:       setSubmitError("먼저 시뮬레이션을 실행해 주세요.");
+  143:       return;
+  144:     }
+  145: 
+  146:     if (!reflection.trim()) {
+  147:       setSubmitError("결과 해석 또는 느낀 점을 입력해 주세요.");
+  148:       return;
+  149:     }
+  150: 
+  151:     setIsSubmitting(true);
+  152:     resetSubmitFeedback();
+  153: 
+  154:     const resultPayload = {
+  155:       activitySlug,
+  156:       mode: result.input.mode,
+  157:       modeLabel: getModeLabel(result.input.mode),
+  158:       n: result.input.n,
+  159:       repeats: result.input.repeats,
+  160:       p: result.input.p,
+  161:       observedMean: result.observedMean,
+  162:       expectedMean: result.expectedMean,
+  163:       observedVariance: result.observedVariance,
+  164:       expectedVariance: result.expectedVariance,
+  165:       interpretationType,
+  166:       distribution: result.distribution,
+  167:     };
+  168: 
+  169:     const reflectionData = {
+  170:       interpretationType,
+  171:       reflection: reflection.trim(),
+  172:     };
+  173: 
+  174:     // Phase 3b: 저장되는 신원(student_id·학년·반·번호·코드·학년도)은 URL 파라미터가
+  175:     // 아니라 로그인 세션에서 본인 students 행을 다시 조회해 채운다. URL 파라미터는
+  176:     // 화면 표시용으로만 둔다(변조·세션 불일치 차단 → 3c RLS와 정합).
+  177:     if (!activityId) {
+  178:       setSubmitError("활동 정보(activity_id)가 없어 응답을 저장할 수 없습니다.");
+  179:       setIsSubmitting(false);
+  180:       return;
+  181:     }
+  182: 
+  183:     const {
+  184:       data: { user },
+  185:     } = await supabase.auth.getUser();
+  186: 
+  187:     if (!user) {
+  188:       setSubmitError(
+  189:         "로그인이 필요합니다. 학생 계정으로 다시 로그인한 뒤 제출해 주세요."
+  190:       );
+  191:       setIsSubmitting(false);
+  192:       return;
+  193:     }
+  194: 
+  195:     const { data: me, error: meError } = await supabase
+  196:       .from("students")
+
+------------------------------------------------------------
+  209:       student_code: string;
+  210:     } | null;
+  211: 
+  212:     if (meError || !meRow) {
+  213:       setSubmitError(
+  214:         "학생 정보를 찾을 수 없습니다. 학생 계정으로 로그인했는지 확인해 주세요."
+  215:       );
+  216:       setIsSubmitting(false);
+  217:       return;
+  218:     }
+  219: 
+  220:     const { error: activityError } = await supabase
+  221:       .from("activity_responses")
+  222:       .insert({
+  223:         activity_id: activityId,
+  224:         student_id: meRow.id,
+  225:         session_id: sessionId || null,
+  226:         school_year: meRow.school_year,
+  227:         grade: meRow.grade,
+  228:         class_number: meRow.class_number,
+  229:         student_number: meRow.student_number,
+  230:         student_code: meRow.student_code,
+  231:         subject: activitySubject ?? null,
+  232:         activity_slug: activitySlug,
+  233:         response_data: resultPayload,
+  234:         reflection_data: reflectionData,
+  235:       });
+  236: 
+  237:     setIsSubmitting(false);
+  238: 
+  239:     if (activityError) {
+  240:       setSubmitError(`응답 저장에 실패했습니다: ${activityError.message}`);
+  241:       return;
+  242:     }
+  243: 
+  244:     setSubmitMessage("응답이 저장되었습니다.");
+  245:   }
+  246: 
+  247:   return (
+  248:     <section className="mt-8 rounded-2xl border border-cyan-300/40 bg-slate-900 p-6">
+  249:       <div className="flex flex-col gap-2 border-b border-white/10 pb-5">
+  250:         <p className="text-sm font-semibold text-cyan-300">확률 시뮬레이터</p>
+  251:         <h2 className="text-2xl font-bold">이항분포 시뮬레이션 활동</h2>
+  252:         <p className="leading-7 text-slate-300">
+  253:           같은 시행을 여러 번 반복했을 때 성공 횟수가 어떻게 분포하는지
+  254:           실험하고, 이론적인 이항분포와 비교해 봅니다.
+  255:         </p>
+  256: 
+  257:         {(studentName || studentNumber || studentId) && (
+  258:           <div className="mt-3 rounded-xl border border-white/10 bg-slate-950 p-4 text-sm text-slate-300">
+  259:             <p>
+
+------------------------------------------------------------
+  576:                 </option>
+  577:                 <option value="distribution_shape">
+  578:                   성공 횟수 분포 모양 관찰
+  579:                 </option>
+  580:                 <option value="personal_question">
+  581:                   스스로 생긴 궁금증
+  582:                 </option>
+  583:               </select>
+  584:             </div>
+  585: 
+  586:             <div className="mt-5">
+  587:               <label
+  588:                 htmlFor="reflection"
+  589:                 className="block text-sm font-semibold text-slate-200"
+  590:               >
+  591:                 결과 해석 또는 느낀 점
+  592:               </label>
+  593:               <textarea
+  594:                 id="reflection"
+  595:                 value={reflection}
+  596:                 onChange={(event) => {
+  597:                   setReflection(event.target.value);
+  598:                   resetSubmitFeedback();
+  599:                 }}
+  600:                 rows={6}
+  601:                 className="mt-2 w-full resize-y rounded-xl border border-white/10 bg-slate-900 px-4 py-3 leading-7 text-white outline-none transition focus:border-cyan-300 focus-visible:ring-2 focus-visible:ring-cyan-300/40"
+  602:                 placeholder="예: 반복 횟수를 늘릴수록 시뮬레이션 평균이 이론 평균 np에 가까워지는 것을 확인했다..."
+  603:               />
+  604:             </div>
+  605: 
+  606:             {submitError ? (
+  607:               <div className="mt-4 rounded-xl border border-red-400/30 bg-red-950/40 p-4 text-sm text-red-200">
+  608:                 {submitError}
+  609:               </div>
+  610:             ) : null}
+  611: 
+  612:             {submitMessage ? (
+  613:               <div className="mt-4 rounded-xl border border-green-400/30 bg-green-950/40 p-4 text-sm text-green-200">
+  614:                 {submitMessage}
+  615:               </div>
+  616:             ) : null}
+  617: 
+  618:             {allowSubmit ? (
+  619:               <button
+  620:                 type="button"
+  621:                 onClick={handleSubmitResponse}
+  622:                 disabled={isSubmitting}
+
+############################################################
+파일: lib\activities\submitReflection.ts
+############################################################
+
+
+------------------------------------------------------------
+    1: // 학생이 /learn 등에서 미니활동을 마치고 성찰을 제출할 때 activity_responses 에 새 행을 만든다.
+    2: // - 학생 신원: 현재 Auth 세션의 user → students 행 조회(profile_id=auth.uid). 학생이 아니면 silent skip.
+    3: // - 매 제출마다 새 행(시간순 기록 보존). 같은 활동을 여러 번 풀어도 각각 별도 응답.
+    4: // - 세션(join_code) 없이 단독 제출 — session_id=null, teacher_id=null.
+    5: // - activity_id 는 activities 행이 없는 이식 미니활동도 많아 NULLABLE(20260531_responses_loosen_activity_fk).
+    6: //   activity_slug 만 식별 키로 쓴다.
+    7: 
+    8: import { supabase } from "@/lib/supabase/client";
+    9: import type {
+   10:   ReflectionAnswers,
+   11:   ReflectionQuestion,
+   12: } from "./reflection";
+   13: 
+   14: export type SubmitReflectionResult =
+   15:   | { ok: true; id: string }
+   16:   | { ok: false; error: string };
+   17: 
+   18: /**
+   19:  * 저장 형식: reflection_data 의 각 entry 가 { prompt, answer } 객체.
+   20:  * 이전 형식({id: string})은 옛 5건 기록에서만 보임 — 렌더러가 fallback 으로 처리.
+   21:  * prompt 까지 저장해 두는 이유: 학생/교사 기록 화면에서 영어 id 가 아니라
+   22:  * 한국어 질문 문구를 라벨로 보여주기 위함.
+   23:  */
+   24: export async function submitActivityReflection(opts: {
+   25:   activitySlug: string;
+   26:   subject: string | null;
+   27:   answers: ReflectionAnswers;
+   28:   /** ReflectionForm 이 렌더 시점에 갖고 있던 질문 배열 (id, prompt 등). */
+   29:   questions: ReflectionQuestion[];
+   30:   /** 활동별 자유 데이터(점수·진행도 등). 없으면 빈 객체로 저장. */
+   31:   responseData?: Record<string, unknown>;
+   32: }): Promise<SubmitReflectionResult> {
+   33:   const {
+   34:     data: { user },
+   35:   } = await supabase.auth.getUser();
+   36:   if (!user) {
+   37:     return { ok: false, error: "로그인이 필요합니다." };
+   38:   }
+   39: 
+   40:   const { data: studentRow } = await supabase
+   41:     .from("students")
+   42:     .select("id, school_year, grade, class_number, student_number")
+   43:     .eq("profile_id", user.id)
+   44:     .maybeSingle();
+   45:   const student = studentRow as
+   46:     | {
+   47:         id: string;
+   48:         school_year: number;
+   49:         grade: number;
+   50:         class_number: number;
+   51:         student_number: number;
+   52:       }
+   53:     | null;
+   54:   if (!student) {
+   55:     // 학생이 아닌 사용자(관리자가 학생화면 미리보기 등)는 저장하지 않는다.
+   56:     return { ok: false, error: "학생 계정에서만 저장됩니다." };
+   57:   }
+   58: 
+   59:   // reflection_data 를 { id: { prompt, answer } } 형식으로 정규화.
+   60:   const reflectionData: Record<string, { prompt: string; answer: string }> = {};
+   61:   for (const q of opts.questions) {
+   62:     reflectionData[q.id] = {
+   63:       prompt: q.prompt,
+   64:       answer: opts.answers[q.id] ?? "",
+   65:     };
+   66:   }
+   67: 
+   68:   const insertPayload = {
+   69:     activity_id: null,
+   70:     student_id: student.id,
+   71:     session_id: null,
+   72:     teacher_id: null,
+   73:     school_year: student.school_year,
+   74:     grade: student.grade,
+   75:     class_number: student.class_number,
+   76:     student_number: student.student_number,
+   77:     subject: opts.subject,
+   78:     activity_slug: opts.activitySlug,
+   79:     response_data: opts.responseData ?? {},
+   80:     reflection_data: reflectionData,
+   81:   };
+   82: 
+   83:   const { data, error } = await supabase
+   84:     .from("activity_responses")
+   85:     .insert(insertPayload)
+   86:     .select("id")
+   87:     .single();
+   88: 
+   89:   if (error) {
+   90:     return { ok: false, error: error.message };
+   91:   }
+   92:   return { ok: true, id: (data as { id: string }).id };
+   93: }
+
+############################################################
+파일: components\student\ActivityResponsesPanel.tsx
+############################################################
+
+
+------------------------------------------------------------
+    1: "use client";
+    2: 
+    3: // admin/교사가 학생의 새 성찰(activity_responses)을 조회하는 단순 패널.
+    4: // /student/reflections 의 풀 기능(별표·우선순위·편집)과는 별개 — 읽기 전용 펼침 카드.
+    5: 
+    6: import { useEffect, useState } from "react";
+    7: import { supabase } from "@/lib/supabase/client";
+    8: import { shortActivityTitle } from "@/lib/activities/activityTitles";
+    9: 
+   10: type ResponseRow = {
+   11:   id: string;
+   12:   subject: string | null;
+   13:   activity_slug: string | null;
+   14:   reflection_data: Record<string, unknown> | null;
+   15:   response_data: Record<string, unknown> | null;
+   16:   created_at: string;
+   17:   activities: { title: string | null } | null;
+   18: };
+   19: 
+   20: function formatDateTime(value: string) {
+   21:   return new Date(value).toLocaleString("ko-KR", {
+   22:     dateStyle: "short",
+   23:     timeStyle: "short",
+   24:   });
+   25: }
+   26: 
+   27: export function ActivityResponsesPanel({
+   28:   studentId,
+   29:   accentText,
+   30: }: {
+   31:   studentId: string | null;
+   32:   accentText: string;
+   33: }) {
+   34:   const [rows, setRows] = useState<ResponseRow[]>([]);
+   35:   const [loading, setLoading] = useState(false);
+   36: 
+   37:   useEffect(() => {
+   38:     if (!studentId) {
+   39:       setRows([]);
+   40:       return;
+   41:     }
+   42:     let active = true;
+   43:     (async () => {
+   44:       setLoading(true);
+   45:       const { data } = await supabase
+   46:         .from("activity_responses")
+   47:         .select(
+   48:           "id, subject, activity_slug, reflection_data, response_data, created_at, activities(title)"
+   49:         )
+   50:         .eq("student_id", studentId)
+   51:         .order("created_at", { ascending: false });
+   52:       if (!active) return;
+   53:       setRows((data ?? []) as unknown as ResponseRow[]);
+   54:       setLoading(false);
+   55:     })();
+   56:     return () => {
+   57:       active = false;
+   58:     };
+   59:   }, [studentId]);
+   60: 
+   61:   if (!studentId) return null;
+   62:   if (loading)
+   63:     return <p className="text-sm text-slate-400">새 성찰 불러오는 중...</p>;
+   64: 
+   65:   return (
+   66:     <section className="mb-6 rounded-2xl border border-cyan-300/25 bg-cyan-300/[0.04] p-5">
+   67:       <div className="flex flex-wrap items-end justify-between gap-2">
+   68:         <div>
+   69:           <h2 className={`text-base font-bold ${accentText}`}>
+   70:             🆕 현재 앱 성찰
+   71:           </h2>
+   72:           <p className="mt-1 text-xs text-slate-400">
+   73:             새로 만든 웹앱에서 작성한 성찰 {rows.length}건
+   74:           </p>
+   75:         </div>
+   76:       </div>
+   77:       {rows.length === 0 ? (
+   78:         <p className="mt-3 text-sm text-slate-400">
+   79:           아직 새 앱에서 작성한 성찰이 없습니다.
+   80:         </p>
+   81:       ) : (
+   82:         <div className="mt-4 space-y-2">
+   83:           {rows.map((r) => {
+   84:             const title =
+   85:               shortActivityTitle(r.activity_slug ?? "") ||
+   86:               r.activities?.title ||
+   87:               r.activity_slug ||
+   88:               "(활동 미상)";
+   89:             const reflectionEntries = r.reflection_data
+   90:               ? Object.entries(r.reflection_data)
+   91:               : [];
+   92:             return (
+   93:               <details
+   94:                 key={r.id}
+   95:                 className="rounded-lg border border-white/5 bg-slate-950/60 px-3 py-2 transition open:bg-slate-950"
+   96:               >
+   97:                 <summary className="cursor-pointer text-sm marker:text-slate-500">
+   98:                   <span className="font-semibold text-white">{title}</span>
+   99:                   {r.subject ? (
+  100:                     <span className="ml-2 rounded bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
+  101:                       {r.subject}
+  102:                     </span>
+  103:                   ) : null}
+  104:                   <span className="ml-2 text-[11px] text-slate-500">
+  105:                     {formatDateTime(r.created_at)}
+  106:                   </span>
+  107:                 </summary>
+  108:                 <div className="mt-3 space-y-2 border-t border-white/5 pt-3 text-xs">
+  109:                   {reflectionEntries.length > 0 ? (
+  110:                     <div>
+  111:                       <p className="text-[10px] font-semibold uppercase tracking-wide text-cyan-300/80">
+  112:                         성찰
+  113:                       </p>
+  114:                       <div className="mt-1 space-y-1.5">
+  115:                         {reflectionEntries.map(([k, v]) => {
+  116:                           const obj = v as {
+  117:                             prompt?: string;
+  118:                             answer?: string;
+  119:                           } | null;
+  120:                           if (obj && typeof obj === "object") {
+  121:                             return (
+  122:                               <div key={k} className="flex flex-col gap-0.5">
+  123:                                 {obj.prompt ? (
+  124:                                   <span className="text-[10px] font-semibold text-slate-400">
+  125:                                     {obj.prompt}
+  126:                                   </span>
+  127:                                 ) : null}
+  128:                                 <span className="whitespace-pre-wrap text-slate-100">
+  129:                                   {String(obj.answer ?? "")}
+  130:                                 </span>
+  131:                               </div>
+  132:                             );
+  133:                           }
+  134:                           return (
+  135:                             <div key={k} className="flex flex-col gap-0.5">
+  136:                               <span className="text-[10px] font-semibold text-slate-400">
+  137:                                 {k}
+  138:                               </span>
+  139:                               <span className="whitespace-pre-wrap text-slate-100">
+  140:                                 {String(v ?? "")}
+  141:                               </span>
+  142:                             </div>
+  143:                           );
+  144:                         })}
+  145:                       </div>
+  146:                     </div>
+  147:                   ) : null}
+  148:                   {r.response_data ? (
+  149:                     <div>
+  150:                       <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+  151:                         결과 데이터(raw)
+  152:                       </p>
+  153:                       <pre className="mt-1 overflow-x-auto rounded bg-black/30 p-2 text-[10px] text-slate-400">
+  154:                         {JSON.stringify(r.response_data, null, 2)}
+  155:                       </pre>
+  156:                     </div>
+  157:                   ) : null}
+  158:                 </div>
+  159:               </details>
+  160:             );
+  161:           })}
+  162:         </div>
+  163:       )}
+  164:     </section>
+  165:   );
+  166: }
+
+############################################################
+파일: app\student\reflections\page.tsx
+############################################################
+
+
+------------------------------------------------------------
+    1: "use client";
+    2: 
+    3: import { useCallback, useEffect, useMemo, useState } from "react";
+    4: import { supabase } from "@/lib/supabase/client";
+    5: import { Alert } from "@/components/ui/Alert";
+    6: import { getResultRenderer } from "@/components/activities/resultRenderer";
+    7: import { getRoleTheme } from "@/lib/dashboard/roleTheme";
+    8: import { extractMainReflection } from "@/lib/activities/reflection";
+    9: import { LegacyReflectionsSection } from "@/components/student/LegacyReflectionsSection";
+   10: 
+   11: // 통합 페이지: "내 성찰"
+   12: // - 학생이 제출한 모든 활동 응답을 한 곳에서 본다.
+   13: // - 필터 칩으로 "전체 / ★ 생기부 후보" 전환.
+   14: // - ★ 토글로 생기부 후보 마킹. 마킹된 행에 한해 우선순위 1·2·3 + 코멘트 인라인 편집.
+   15: // - "결과 자세히 보기" 펼침으로 RawJsonResult / 활동별 렌더러로 응답 상세 시각화.
+   16: // (구) /student/records 는 여기로 리다이렉트.
+   17: 
+   18: type ActivityResponseRow = {
+   19:   id: string;
+   20:   subject: string | null;
+   21:   activity_slug: string | null;
+   22:   reflection_data: Record<string, unknown> | null;
+   23:   response_data: Record<string, unknown> | null;
+   24:   created_at: string;
+   25:   locked_at: string | null;
+   26:   activities: { title: string | null } | null;
+   27: };
+   28: 
+   29: /**
+   30:  * reflection_data 가 비어 있지 않은 객체이면 편집 가능 처리.
+   31:  * 옛 형식 ({ id: string } 또는 { reflection: string }) 도 편집할 수 있도록 normalize 한다.
+   32:  * 새 형식 { id: { prompt, answer } } 는 그대로 사용, 옛 형식은 prompt 를 빈 문자열로 둔다.
+   33:  */
+   34: function isEditableReflection(data: unknown): boolean {
+   35:   if (!data || typeof data !== "object") return false;
+   36:   const entries = Object.entries(data as Record<string, unknown>);
+   37:   return entries.length > 0;
+   38: }
+   39: 
+   40: /** 편집 폼용으로 reflection_data 를 { id: { prompt, answer } } 형식으로 정규화. */
+   41: function normalizeReflection(
+   42:   data: unknown
+   43: ): Record<string, { prompt: string; answer: string }> {
+   44:   const out: Record<string, { prompt: string; answer: string }> = {};
+   45:   if (!data || typeof data !== "object") return out;
+   46:   for (const [id, v] of Object.entries(data as Record<string, unknown>)) {
+   47:     if (v != null && typeof v === "object") {
+   48:       const obj = v as { prompt?: unknown; answer?: unknown };
+   49:       const prompt = typeof obj.prompt === "string" ? obj.prompt : "";
+   50:       const answer = typeof obj.answer === "string" ? obj.answer : "";
+   51:       out[id] = { prompt, answer };
+   52:     } else if (typeof v === "string") {
+   53:       // 옛 형식 — prompt 미상, answer 만 보존.
+   54:       out[id] = { prompt: "", answer: v };
+   55:     }
+   56:   }
+   57:   return out;
+   58: }
+   59: 
+   60: type PriorityRow = {
+   61:   id: string;
+   62:   activity_response_id: string;
+   63:   marked: boolean;
+   64:   priority_rank: number | null;
+   65:   comment: string;
+   66: };
+   67: 
+   68: function formatDateTime(value: string) {
+   69:   return new Date(value).toLocaleString("ko-KR", {
+   70:     dateStyle: "medium",
+   71:     timeStyle: "short",
+   72:   });
+   73: }
+   74: 
+   75: export default function StudentReflectionsPage() {
+   76:   const theme = getRoleTheme("student");
+   77: 
+   78:   const [studentId, setStudentId] = useState<string | null>(null);
+   79:   const [authChecked, setAuthChecked] = useState(false);
+   80: 
+   81:   const [responses, setResponses] = useState<ActivityResponseRow[]>([]);
+   82:   const [priorities, setPriorities] = useState<Record<string, PriorityRow>>({});
+   83:   const [isLoading, setIsLoading] = useState(false);
+   84:   const [loadError, setLoadError] = useState("");
+   85:   const [expandedId, setExpandedId] = useState<string | null>(null);
+   86:   const [filter, setFilter] = useState<"all" | "marked">("all");
+   87:   const [editingComment, setEditingComment] = useState<string | null>(null);
+   88:   const [commentDraft, setCommentDraft] = useState("");
+   89: 
+   90:   // 본인 응답 수정 — 한 번에 한 행. reflection_data 의 entries 별 answer 만 편집(prompt 는 보존).
+   91:   const [editingResponseId, setEditingResponseId] = useState<string | null>(null);
+   92:   const [responseDraft, setResponseDraft] = useState<Record<string, string>>({});
+   93:   const [savingResponse, setSavingResponse] = useState(false);
+   94:   const [responseEditError, setResponseEditError] = useState("");
+   95: 
+   96:   useEffect(() => {
+   97:     let active = true;
+   98:     (async () => {
+   99:       const {
+  100:         data: { user },
+  101:       } = await supabase.auth.getUser();
+  102:       if (!user) {
+  103:         if (active) setAuthChecked(true);
+  104:         return;
+  105:       }
+  106:       const { data } = await supabase
+  107:         .from("students")
+  108:         .select("id")
+  109:         .eq("profile_id", user.id)
+  110:         .maybeSingle();
+  111:       if (!active) return;
+  112:       const row = data as { id: string } | null;
+  113:       setStudentId(row?.id ?? null);
+  114:       setAuthChecked(true);
+  115:     })();
+
+------------------------------------------------------------
+  119:   }, []);
+  120: 
+  121:   const loadAll = useCallback(async () => {
+  122:     if (!studentId) {
+  123:       setResponses([]);
+  124:       return;
+  125:     }
+  126:     setIsLoading(true);
+  127:     setLoadError("");
+  128: 
+  129:     const [respRes, prioRes] = await Promise.all([
+  130:       supabase
+  131:         .from("activity_responses")
+  132:         .select(
+  133:           "id, subject, activity_slug, reflection_data, response_data, created_at, locked_at, activities ( title )"
+  134:         )
+  135:         .eq("student_id", studentId)
+  136:         .order("created_at", { ascending: false }),
+  137:       supabase
+  138:         .from("reflection_priority")
+  139:         .select("id, activity_response_id, marked, priority_rank, comment")
+  140:         .eq("student_id", studentId),
+  141:     ]);
+  142: 
+  143:     if (respRes.error) {
+  144:       setLoadError(respRes.error.message);
+  145:       setResponses([]);
+  146:     } else {
+  147:       setResponses((respRes.data ?? []) as unknown as ActivityResponseRow[]);
+  148:     }
+  149:     if (!prioRes.error) {
+  150:       const map: Record<string, PriorityRow> = {};
+  151:       ((prioRes.data ?? []) as PriorityRow[]).forEach((p) => {
+  152:         map[p.activity_response_id] = p;
+  153:       });
+  154:       setPriorities(map);
+  155:     }
+  156:     setIsLoading(false);
+  157:   }, [studentId]);
+  158: 
+  159:   useEffect(() => {
+  160:     loadAll();
+  161:   }, [loadAll]);
+  162: 
+  163:   async function toggleMarked(responseId: string) {
+  164:     if (!studentId) return;
+  165:     const cur = priorities[responseId];
+  166:     const newMarked = !cur?.marked;
+  167: 
+  168:     if (cur) {
+  169:       const { data, error } = await supabase
+  170:         .from("reflection_priority")
+  171:         .update({ marked: newMarked })
+  172:         .eq("id", cur.id)
+  173:         .select("id, activity_response_id, marked, priority_rank, comment")
+  174:         .single();
+  175:       if (error) {
+  176:         setLoadError(error.message);
+  177:         return;
+  178:       }
+  179:       setPriorities((prev) => ({
+  180:         ...prev,
+  181:         [responseId]: data as PriorityRow,
+  182:       }));
+  183:     } else {
+  184:       const { data, error } = await supabase
+  185:         .from("reflection_priority")
+  186:         .insert({
+  187:           activity_response_id: responseId,
+  188:           student_id: studentId,
+  189:           marked: newMarked,
+  190:         })
+  191:         .select("id, activity_response_id, marked, priority_rank, comment")
+  192:         .single();
+  193:       if (error) {
+  194:         setLoadError(error.message);
+  195:         return;
+  196:       }
+  197:       setPriorities((prev) => ({
+  198:         ...prev,
+  199:         [responseId]: data as PriorityRow,
+  200:       }));
+  201:     }
+  202:   }
+  203: 
+  204:   async function updatePriority(
+  205:     responseId: string,
+  206:     patch: { priority_rank?: number | null; comment?: string }
+  207:   ) {
+  208:     const cur = priorities[responseId];
+  209:     if (!cur) return;
+  210:     const { data, error } = await supabase
+  211:       .from("reflection_priority")
+  212:       .update(patch)
+  213:       .eq("id", cur.id)
+  214:       .select("id, activity_response_id, marked, priority_rank, comment")
+  215:       .single();
+  216:     if (error) {
+  217:       setLoadError(error.message);
+  218:       return;
+  219:     }
+  220:     setPriorities((prev) => ({
+  221:       ...prev,
+  222:       [responseId]: data as PriorityRow,
+  223:     }));
+  224:   }
+  225: 
+  226:   // 본인 응답 수정 — locked_at IS NULL 일 때만. 옛 형식도 normalize 해서 편집 가능.
+  227:   function openEditResponse(row: ActivityResponseRow) {
+  228:     if (row.locked_at) return;
+  229:     const normalized = normalizeReflection(row.reflection_data);
+  230:     if (Object.keys(normalized).length === 0) return;
+  231:     const draft: Record<string, string> = {};
+  232:     for (const [id, entry] of Object.entries(normalized)) {
+  233:       draft[id] = entry.answer;
+  234:     }
+  235:     setEditingResponseId(row.id);
+  236:     setResponseDraft(draft);
+  237:     setResponseEditError("");
+  238:   }
+  239:   function cancelEditResponse() {
+  240:     setEditingResponseId(null);
+  241:     setResponseDraft({});
+  242:     setResponseEditError("");
+  243:   }
+  244:   async function saveEditResponse(row: ActivityResponseRow) {
+  245:     const orig = normalizeReflection(row.reflection_data);
+  246:     if (Object.keys(orig).length === 0) return;
+  247:     // 빈 답이 있으면 거부.
+  248:     const empties = Object.entries(orig).filter(
+  249:       ([id]) => !(responseDraft[id] ?? "").trim()
+  250:     );
+  251:     if (empties.length > 0) {
+  252:       setResponseEditError("모든 항목을 작성해 주세요.");
+  253:       return;
+  254:     }
+  255:     const next: Record<string, { prompt: string; answer: string }> = {};
+  256:     for (const [id, entry] of Object.entries(orig)) {
+  257:       next[id] = { prompt: entry.prompt, answer: responseDraft[id]?.trim() ?? "" };
+  258:     }
+  259:     setSavingResponse(true);
+  260:     setResponseEditError("");
+  261:     const { error } = await supabase
+  262:       .from("activity_responses")
+  263:       .update({ reflection_data: next, updated_at: new Date().toISOString() })
+  264:       .eq("id", row.id);
+  265:     setSavingResponse(false);
+  266:     if (error) {
+  267:       setResponseEditError(error.message);
+  268:       return;
+  269:     }
+  270:     // 로컬 갱신 + 닫기
+  271:     setResponses((prev) =>
+  272:       prev.map((r) => (r.id === row.id ? { ...r, reflection_data: next } : r))
+  273:     );
+  274:     cancelEditResponse();
+  275:   }
+  276: 
+  277:   const filtered = useMemo(() => {
+  278:     if (filter === "marked") {
+  279:       const onlyMarked = responses.filter((r) => priorities[r.id]?.marked);
+  280:       // 별표 모드는 우선순위 → 최신 순
+  281:       return onlyMarked.sort((a, b) => {
+  282:         const ra = priorities[a.id]?.priority_rank ?? 999;
+  283:         const rb = priorities[b.id]?.priority_rank ?? 999;
+  284:         if (ra !== rb) return ra - rb;
+  285:         return a.created_at < b.created_at ? 1 : -1;
+  286:       });
+  287:     }
+  288:     return responses;
+  289:   }, [responses, priorities, filter]);
+  290: 
+  291:   if (!authChecked) {
+  292:     return (
+  293:       <div className="rounded-3xl border border-white/10 bg-white/5 p-8 text-slate-300">
+  294:         확인 중...
+  295:       </div>
+  296:     );
+  297:   }
+
+------------------------------------------------------------
+  311:     <>
+  312:       <div className="mb-6">
+  313:         <p className={`text-sm font-semibold ${theme.accentText}`}>내 성찰</p>
+  314:         <h1 className="mt-1 text-2xl font-bold sm:text-3xl">성찰 모음</h1>
+  315:         <p className="mt-1 text-sm text-slate-400">
+  316:           제출한 활동·성찰을 활동별 결과 시각화와 함께 봅니다. ★ 토글로 생기부
+  317:           후보로 표시한 뒤 우선순위·코멘트를 남기면, 교사가 세특 작성 시
+  318:           참고합니다.
+  319:         </p>
+  320:       </div>
+  321: 
+  322:       {/* 옛 앱(Streamlit)에서 이식한 성찰 — 데이터 있을 때만 펼침 카드로 표시 */}
+  323:       <LegacyReflectionsSection
+  324:         studentId={studentId}
+  325:         accentText={theme.accentText}
+  326:       />
+  327: 
+  328:       {loadError ? (
+  329:         <Alert tone="error" className="mb-4">
+  330:           {loadError}
+  331:         </Alert>
+  332:       ) : null}
+  333: 
+  334:       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+  335:         <div className="flex flex-wrap gap-2">
+  336:           <button
+  337:             type="button"
+  338:             onClick={() => setFilter("all")}
+  339:             className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+  340:               filter === "all"
+  341:                 ? `${theme.accentBg} ${theme.accentText} border ${theme.accentBorder}`
+  342:                 : "border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10"
+  343:             }`}
+  344:           >
+  345:             전체 ({responses.length})
+  346:           </button>
+  347:           <button
+  348:             type="button"
+
+------------------------------------------------------------
+  367:       </div>
+  368: 
+  369:       {filtered.length === 0 ? (
+  370:         <div className="rounded-2xl border border-dashed border-white/20 bg-slate-950 p-8 text-center text-slate-400">
+  371:           {filter === "marked"
+  372:             ? "별표 표시한 성찰이 아직 없습니다. '전체'에서 ☆를 ★로 바꿔 보세요."
+  373:             : "아직 제출한 활동 기록이 없습니다."}
+  374:         </div>
+  375:       ) : (
+  376:         <ul className="space-y-3">
+  377:           {filtered.map((row) => {
+  378:             const isExpanded = expandedId === row.id;
+  379:             const reflection = extractMainReflection(row.reflection_data);
+  380:             const Renderer = getResultRenderer(row.activity_slug);
+  381:             const prio = priorities[row.id];
+  382:             const isMarked = !!prio?.marked;
+  383:             const isEditingComment = editingComment === row.id;
+  384:             const isLocked = !!row.locked_at;
+  385:             const isEditableForm = isEditableReflection(row.reflection_data);
+  386:             const isEditingResp = editingResponseId === row.id;
+  387: 
+  388:             return (
+  389:               <li
+  390:                 key={row.id}
+  391:                 className="rounded-2xl border border-white/10 bg-slate-900/40 p-4 sm:p-5"
+  392:               >
+  393:                 <div className="flex flex-wrap items-start justify-between gap-2">
+  394:                   <div className="flex items-center gap-2">
+  395:                     <button
+  396:                       type="button"
+  397:                       onClick={() => toggleMarked(row.id)}
+  398:                       aria-label={isMarked ? "생기부 후보 별표 해제" : "생기부 후보로 별표"}
+  399:                       className={`text-lg transition ${
+  400:                         isMarked
+  401:                           ? "text-amber-300"
+  402:                           : "text-slate-600 hover:text-slate-400"
+  403:                       }`}
+  404:                     >
+  405:                       {isMarked ? "★" : "☆"}
+  406:                     </button>
+  407:                     <p className="font-semibold text-white">
+  408:                       {row.activities?.title ??
+  409:                         row.activity_slug ??
+  410:                         "활동"}
+  411:                     </p>
+  412:                   </div>
+  413:                   <p className="text-xs text-slate-400">
+  414:                     {formatDateTime(row.created_at)}
+  415:                   </p>
+  416:                 </div>
+  417: 
+  418:                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+  419:                   {row.subject ? (
+  420:                     <span className={theme.accentText}>{row.subject}</span>
+  421:                   ) : null}
+  422:                   {row.activity_slug ? (
+  423:                     <span className="text-slate-500">{row.activity_slug}</span>
+  424:                   ) : null}
+  425:                   {isLocked ? (
+  426:                     <span className="rounded-full border border-amber-300/40 bg-amber-300/10 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+  427:                       🔒 마감됨
+  428:                     </span>
+  429:                   ) : null}
+  430:                 </div>
+  431: 
+  432:                 {/* 본인 응답 수정 폼(isEditingResp) — 미마감일 때만 진입 가능.
+  433:                     옛 형식(entry.prompt 가 빈 문자열)도 normalize 해서 편집 가능. */}
+  434:                 {isEditingResp && row.reflection_data ? (
+  435:                   <div className="mt-3 space-y-3 rounded-lg border border-cyan-300/30 bg-slate-950 p-3">
+  436:                     <p className="text-xs font-semibold text-cyan-200">
+  437:                       성찰 수정 — 담당 교사가 마감하기 전까지 자유롭게 고칠 수 있습니다.
+  438:                     </p>
+  439:                     {Object.entries(normalizeReflection(row.reflection_data)).map(
+  440:                       ([id, entry], idx) => (
+  441:                       <div key={id}>
+  442:                         <label
+  443:                           htmlFor={`resp-edit-${row.id}-${id}`}
+  444:                           className="block text-xs font-semibold text-slate-200"
+  445:                         >
+  446:                           {idx + 1}.{" "}
+  447:                           {entry.prompt || (
+  448:                             <span className="text-slate-500">
+  449:                               (이전 질문 — {id})
+  450:                             </span>
+  451:                           )}
+  452:                         </label>
+  453:                         <textarea
+  454:                           id={`resp-edit-${row.id}-${id}`}
+  455:                           value={responseDraft[id] ?? ""}
+  456:                           onChange={(e) =>
+  457:                             setResponseDraft((prev) => ({
+  458:                               ...prev,
+  459:                               [id]: e.target.value,
+  460:                             }))
+  461:                           }
+  462:                           rows={3}
+  463:                           className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1 text-sm text-slate-100 outline-none focus:ring-2 focus:ring-cyan-300/40"
+  464:                         />
+
+------------------------------------------------------------
+  480:                         취소
+  481:                       </button>
+  482:                       <button
+  483:                         type="button"
+  484:                         onClick={() => saveEditResponse(row)}
+  485:                         disabled={savingResponse}
+  486:                         className="rounded-full bg-cyan-300 px-3 py-1 text-xs font-bold text-slate-950 hover:bg-cyan-200 disabled:opacity-60"
+  487:                       >
+  488:                         {savingResponse ? "저장 중..." : "저장"}
+  489:                       </button>
+  490:                     </div>
+  491:                   </div>
+  492:                 ) : reflection ? (
+  493:                   <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-300">
+  494:                     {reflection}
+  495:                   </p>
+  496:                 ) : (
+  497:                   <p className="mt-3 text-sm text-slate-500">성찰 내용 없음</p>
+  498:                 )}
+  499: 
+  500:                 {/* 수정 진입 버튼 — 미마감 + 새 형식 + 편집 모드 아닐 때만 */}
+  501:                 {!isLocked && isEditableForm && !isEditingResp ? (
+  502:                   <div className="mt-2 flex justify-end">
+  503:                     <button
+  504:                       type="button"
+  505:                       onClick={() => openEditResponse(row)}
+  506:                       className={`text-xs font-semibold transition ${theme.accentText} hover:opacity-80`}
+  507:                     >
+  508:                       ✏️ 성찰 수정
+  509:                     </button>
+  510:                   </div>
+  511:                 ) : null}
+  512: 
+  513:                 {/* 별표된 행만: 우선순위 + 코멘트 인라인 */}
+  514:                 {isMarked && prio ? (
+  515:                   <div className="mt-4 space-y-3 border-t border-white/10 pt-3">
+  516:                     <div className="flex flex-wrap items-center gap-2">
+  517:                       <span className="text-xs font-semibold text-slate-400">
+  518:                         우선순위:
+  519:                       </span>
+
+------------------------------------------------------------
+  605:                           ) : (
+  606:                             <span className="text-slate-500">+ 코멘트 추가</span>
+  607:                           )}
+  608:                         </button>
+  609:                       )}
+  610:                     </div>
+  611:                   </div>
+  612:                 ) : null}
+  613: 
+  614:                 {isExpanded ? (
+  615:                   <div className="mt-4 border-t border-white/10 pt-4">
+  616:                     <Renderer
+  617:                       responseData={row.response_data}
+  618:                       reflectionData={row.reflection_data}
+  619:                     />
+  620:                   </div>
+  621:                 ) : null}
+  622: 
+  623:                 <button
+  624:                   type="button"
+  625:                   onClick={() =>
+  626:                     setExpandedId((cur) =>
+  627:                       cur === row.id ? null : row.id
+  628:                     )
+  629:                   }
+  630:                   className={`mt-3 text-xs font-semibold transition ${theme.accentText} hover:opacity-80`}
+  631:                 >
+  632:                   {isExpanded ? "접기" : "결과 자세히 보기"}
+  633:                 </button>
+  634:               </li>
+  635:             );
+  636:           })}
+  637:         </ul>
+  638:       )}
+  639:     </>
+  640:   );
+  641: }
+
+############################################################
+파일: app\teacher\records\page.tsx
+############################################################
+
+
+------------------------------------------------------------
+   57: 
+   58:   const permissions = (permissionRows ?? []) as {
+   59:     subject: string | null;
+   60:     grade: number;
+   61:     class_number: number;
+   62:   }[];
+   63: 
+   64:   let records: TeacherRecordRowData[] = [];
+   65:   let loadError = "";
+   66: 
+   67:   if (hasFilter) {
+   68:     let query = supabase
+   69:       .from("activity_responses")
+   70:       .select(
+   71:         "id, student_code, student_number, grade, class_number, subject, activity_slug, reflection_data, response_data, created_at, locked_at, activities ( title ), students ( profiles!profile_id ( name ) )"
+   72:       )
+   73:       .eq("grade", gradeValue)
+   74:       .eq("class_number", classValue)
+   75:       .order("created_at", { ascending: false });
+   76: 
+   77:     if (subjectValue) {
+   78:       query = query.eq("subject", subjectValue);
+   79:     }
+   80: 
+   81:     const { data, error } = await query;
+   82: 
+   83:     if (error) {
+   84:       loadError = error.message;
+   85:     } else {
+   86:       records = (data ?? []) as unknown as TeacherRecordRowData[];
+   87:     }
+   88:   }
+   89: 
+   90:   // (subject, activity_slug) 별 그룹 집계 — 마감 관리 섹션용.
+   91:   const lockGroups: LockGroup[] = (() => {
+   92:     const map = new Map<string, LockGroup>();
+   93:     for (const r of records) {
+   94:       if (!r.activity_slug) continue;
+   95:       const key = `${r.subject ?? ""}::${r.activity_slug}`;
+   96:       const cur = map.get(key) ?? {
+   97:         activity_slug: r.activity_slug,
+   98:         subject: r.subject ?? null,
+   99:         total: 0,
+  100:         lockedCount: 0,
+  101:       };
+  102:       cur.total += 1;
+  103:       if (r.locked_at) cur.lockedCount += 1;
+  104:       map.set(key, cur);
+  105:     }
+  106:     return Array.from(map.values()).sort((a, b) => {
+  107:       const s = (a.subject ?? "").localeCompare(b.subject ?? "", "ko");
+  108:       if (s !== 0) return s;
+  109:       return a.activity_slug.localeCompare(b.activity_slug);
+  110:     });
+  111:   })();
+  112: 
+  113:   return (
+  114:     <main className="min-h-screen px-6 py-10">
+  115:       <Card className="mx-auto max-w-6xl p-6 sm:p-8">
+  116:         <p className="text-sm font-semibold text-cyan-300">교사용 대시보드</p>
+  117: 
+  118:         <h1 className="mt-3 text-3xl font-bold">학급별 활동 기록 조회</h1>
+  119: 
+  120:         <p className="mt-4 leading-7 text-slate-300">
+  121:           학년과 반을 선택하면 해당 학급 학생들이 제출한 활동 기록(
+  122:           <span className="font-semibold text-cyan-200">activity_responses</span>
+  123:           )을 학생 로그인 기반으로 모아 봅니다. (세션과 무관하게 누적됩니다)
+  124:         </p>
+  125: 
+  126:         <TeacherClassPicker
+  127:           permissions={permissions}
+  128:           teacherName={profile.name}
+  129:           selectedGrade={gradeValue}
+  130:           selectedClassNumber={classValue}
+  131:         />
+  132: 
+  133:         <section className="mt-8 rounded-2xl border border-white/10 bg-slate-900 p-6">
+  134:           {!hasFilter ? (
+  135:             <div className="rounded-xl border border-dashed border-white/20 bg-slate-950 p-6 text-slate-300">
+  136:               위에서 담당 학급을 선택하면 해당 학급의 활동 기록이 표시됩니다.
+  137:             </div>
+  138:           ) : loadError ? (
+  139:             <Alert tone="error">기록을 불러오지 못했습니다: {loadError}</Alert>
+  140:           ) : (
+  141:             <>
+  142:               <div className="flex flex-wrap items-center justify-between gap-3">
+  143:                 <h2 className="text-xl font-bold">
+  144:                   {gradeValue}학년 {classValue}반
+  145:                   {subjectValue ? ` · ${subjectValue}` : ""} 활동 기록{" "}
+  146:                   <span className="text-base font-semibold text-slate-400">
+  147:                     ({records.length}개)
+
+############################################################
+파일: app\teacher\sessions\[sessionId]\page.tsx
+############################################################
+
+
+------------------------------------------------------------
+   43:   observedMean?: number;
+   44:   expectedMean?: number;
+   45:   observedVariance?: number;
+   46:   expectedVariance?: number;
+   47:   interpretationType?: string;
+   48: };
+   49: 
+   50: type StudentResponse = {
+   51:   id: string;
+   52:   student_name: string;
+   53:   student_number: string | null;
+   54:   result: ResponseResult | null;
+   55:   reflection: string | null;
+   56:   created_at: string | null;
+   57: };
+   58: 
+   59: type EnhancedStudentResponse = StudentResponse & {
+   60:   studentKey: string;
+   61:   submissionCount: number;
+   62:   submissionOrder: number;
+   63:   isLatestSubmission: boolean;
+   64: };
+   65: 
+   66: function formatNumber(value: number | undefined, digits = 4) {
+   67:   if (typeof value !== "number") {
+   68:     return "-";
+   69:   }
+   70: 
+   71:   return value.toLocaleString("ko-KR", {
+   72:     maximumFractionDigits: digits,
+   73:   });
+   74: }
+   75: 
+   76: function getInterpretationTypeLabel(value: string | undefined) {
+   77:   if (value === "theory_comparison") {
+   78:     return "이론값 비교";
+   79:   }
+   80: 
+
+------------------------------------------------------------
+  162:       created_by,
+  163:       activities (
+  164:         title,
+  165:         slug,
+  166:         description
+  167:       )
+  168:     `
+  169:     )
+  170:     .eq("id", sessionId)
+  171:     .single();
+  172: 
+  173:   const { data: activityResponses, error: responsesError } = await supabase
+  174:     .from("activity_responses")
+  175:     .select(
+  176:       "id, student_code, student_number, grade, class_number, response_data, reflection_data, created_at, students ( profiles!profile_id ( name ) )"
+  177:     )
+  178:     .eq("session_id", sessionId)
+  179:     .order("created_at", { ascending: false });
+  180: 
+  181:   const sessionData = session as unknown as SessionDetail | null;
+  182: 
+  183:   // '수업 편집' 링크는 세션 소유자 + 관리자에게만(편집 페이지/RLS와 동일 기준).
+  184:   const canEditSession =
+  185:     profile.role === "admin" || sessionData?.created_by === user.id;
+  186: 
+  187:   const activityRows =
+  188:     (activityResponses ?? []) as unknown as SessionResponseRow[];
+  189: 
+  190:   // activity_responses 행을 기존 표시/CSV 구조(StudentResponse)로 매핑한다.
+  191:   const responseList: StudentResponse[] = activityRows.map((row) => ({
+  192:     id: row.id,
+  193:     student_name: row.students?.profiles?.name ?? "(이름 없음)",
+  194:     student_number:
+  195:       row.student_code ??
+  196:       (row.student_number != null ? String(row.student_number) : null),
+  197:     result: row.response_data,
+  198:     reflection: row.reflection_data?.reflection ?? null,
+  199:     created_at: row.created_at,
+  200:   }));
+  201:   const enhancedResponseList = createEnhancedResponses(responseList);
+  202: 
+  203:   const uniqueStudentCount = countUniqueStudents(responseList);
+  204:   const resubmissionStudentCount =
+  205:     countStudentsWithResubmissions(enhancedResponseList);
+  206: 
+  207:   return (
+  208:     <main className="min-h-screen px-6 py-10">
+  209:       <Card className="mx-auto max-w-6xl p-6 sm:p-8">
+  210:         <div className="flex flex-wrap gap-2">
+  211:           <Link
+  212:             href="/teacher"
+  213:             className={buttonClasses("neutral", { size: "sm" })}
+  214:           >
+  215:             ← 교사용 대시보드로 돌아가기
+  216:           </Link>
+  217:           <Link
+  218:             href={`/teacher/sessions/${sessionId}/lesson`}
+  219:             className={buttonClasses("secondary", { size: "sm" })}
+  220:           >
+  221:             수업 화면 보기
+  222:           </Link>
+  223:           {canEditSession ? (
+
+------------------------------------------------------------
+  404:                           <p className="mt-1 font-semibold">
+  405:                             {formatNumber(response.result?.observedVariance)} /{" "}
+  406:                             {formatNumber(response.result?.expectedVariance)}
+  407:                           </p>
+  408:                         </div>
+  409:                       </div>
+  410: 
+  411:                       <div className="mt-5 rounded-xl border border-white/10 bg-slate-950 p-5">
+  412:                         <p className="text-sm font-semibold text-slate-300">
+  413:                           학생 성찰
+  414:                         </p>
+  415:                         <p className="mt-3 whitespace-pre-wrap leading-7 text-white">
+  416:                           {response.reflection ?? "-"}
+  417:                         </p>
+  418:                       </div>
+  419:                     </article>
+  420:                   ))}
+  421:                 </div>
+  422:               )}
+  423:             </section>
+  424:           </>
+  425:         )}
+  426:       </Card>
+  427:     </main>
+  428:   );
+  429: }
+
+############################################################
+파일: components\teacher\sebteuk\SebteukWorkflow.tsx
+############################################################
+
+
+------------------------------------------------------------
+    1: "use client";
+    2: 
+    3: import { useCallback, useEffect, useMemo, useState } from "react";
+    4: import { supabase } from "@/lib/supabase/client";
+    5: import { REFLECTION_LABELS } from "@/lib/legacy/reflectionLabels";
+    6: import { Alert } from "@/components/ui/Alert";
+    7: import { Button } from "@/components/ui/Button";
+    8: import { extractMainReflection, extractAllReflections } from "@/lib/activities/reflection";
+    9: import { shortActivityTitle } from "@/lib/activities/activityTitles";
+   10: import {
+   11:   SEBTEUK_MODELS,
+   12:   DEFAULT_SEBTEUK_MODEL,
+   13: } from "@/lib/ai/sebteukPrompt";
+   14: 
+   15: type StudentLite = {
+   16:   id: string;
+   17:   grade: number;
+   18:   class_number: number;
+   19:   student_number: number;
+   20:   student_login_id: string;
+   21:   profiles: { name: string | null } | null;
+   22: };
+   23: 
+   24: type RecordRow = {
+   25:   id: string;
+   26:   subject: string | null;
+   27:   activity_slug: string | null;
+   28:   created_at: string;
+   29:   reflection_data: Record<string, unknown> | null;
+   30:   activities: { title: string | null } | null;
+   31: };
+   32: 
+   33: type DraftRow = {
+   34:   id: string;
+   35:   student_id: string;
+   36:   body: string;
+   37:   ai_model: string | null;
+   38:   status: string;
+   39:   created_at: string;
+   40:   updated_at: string;
+   41:   finalized_at: string | null;
+   42: };
+   43: 
+   44: type Props = {
+   45:   teacherProfileId: string;
+   46:   teacherId: string | null;
+   47:   isAdmin: boolean;
+   48:   schoolYear: number;
+   49:   accentText: string;
+   50:   enabledModels: string[];
+   51: };
+   52: 
+   53: function studentLabel(s: StudentLite) {
+   54:   return `${s.grade}-${s.class_number} ${s.student_number}번 ${
+
+------------------------------------------------------------
+  110:   // 이 학생에 대한 기존 드래프트 목록
+  111:   const [drafts, setDrafts] = useState<DraftRow[]>([]);
+  112: 
+  113:   // 학생별 비공개 메모(teacher_student_notes). 교사 본인+관리자만 RLS 접근.
+  114:   // AI 세특 generate 시 컨텍스트로 함께 전송된다.
+  115:   const [noteText, setNoteText] = useState<string>("");
+  116:   const [noteOriginal, setNoteOriginal] = useState<string>("");
+  117:   const [noteSaving, setNoteSaving] = useState(false);
+  118:   const [noteSaved, setNoteSaved] = useState(false);
+  119:   const [noteError, setNoteError] = useState("");
+  120: 
+  121:   // 옛 앱(Streamlit) 이식 데이터 — AI 입력에 합산할지 토글(default 포함).
+  122:   type LegacyReflectionRow = {
+  123:     id: string;
+  124:     source_subject: string | null;
+  125:     activity_label: string;
+  126:     payload: Record<string, unknown>;
+  127:     legacy_created_at: string | null;
+  128:   };
+  129:   type SurveyResponseRow = {
+  130:     id: string;
+  131:     answers: Record<string, string>;
+  132:     legacy_created_at: string | null;
+  133:     surveys: { title: string | null; kind: string | null } | null;
+  134:   };
+  135:   const [legacyRecords, setLegacyRecords] = useState<LegacyReflectionRow[]>([]);
+  136:   const [surveyRecords, setSurveyRecords] = useState<SurveyResponseRow[]>([]);
+  137:   // 옛 성찰·설문도 개별 선택 (records 와 동일 패턴). 학생 선택 시 default 모두 선택.
+  138:   const [selectedLegacyIds, setSelectedLegacyIds] = useState<Set<string>>(new Set());
+  139:   const [selectedSurveyIds, setSelectedSurveyIds] = useState<Set<string>>(new Set());
+  140: 
+  141:   // 1) 학생 목록 (담당 학급)
+  142:   const loadStudents = useCallback(async () => {
+  143:     setStudentsLoading(true);
+  144:     if (isAdmin) {
+  145:       const { data } = await supabase
+  146:         .from("students")
+  147:         .select(
+  148:           "id, grade, class_number, student_number, student_login_id, profiles!profile_id ( name )"
+  149:         )
+  150:         .order("grade")
+  151:         .order("class_number")
+  152:         .order("student_number")
+  153:         .limit(500);
+  154:       setStudents((data ?? []) as unknown as StudentLite[]);
+  155:     } else {
+  156:       // 교사: teacher_permissions 의 학반에 해당하는 학생만
+  157:       const { data: tRow } = await supabase
+  158:         .from("teachers")
+  159:         .select("id")
+  160:         .eq("profile_id", teacherProfileId)
+
+------------------------------------------------------------
+  226:       setNoteOriginal("");
+  227:       setNoteSaved(false);
+  228:       setNoteError("");
+  229:       setLegacyRecords([]);
+  230:       setSurveyRecords([]);
+  231:       setSelectedLegacyIds(new Set());
+  232:       setSelectedSurveyIds(new Set());
+  233:       return;
+  234:     }
+  235:     setRecordsLoading(true);
+  236:     const [recRes, prioRes, draftRes, noteRes, legacyRes, surveyRes] = await Promise.all([
+  237:       supabase
+  238:         .from("activity_responses")
+  239:         .select(
+  240:           "id, subject, activity_slug, reflection_data, created_at, activities ( title )"
+  241:         )
+  242:         .eq("student_id", selStudentId)
+  243:         .order("created_at", { ascending: false }),
+  244:       supabase
+  245:         .from("reflection_priority")
+  246:         .select("activity_response_id, marked, priority_rank")
+  247:         .eq("student_id", selStudentId)
+  248:         .eq("marked", true),
+  249:       supabase
+  250:         .from("sebteuk_drafts")
+  251:         .select(
+  252:           "id, student_id, body, ai_model, status, created_at, updated_at, finalized_at"
+  253:         )
+  254:         .eq("student_id", selStudentId)
+  255:         .eq("school_year", schoolYear)
+  256:         .order("updated_at", { ascending: false }),
+  257:       // 본인이 이 학생에 대해 적어둔 메모(있으면).
+  258:       supabase
+  259:         .from("teacher_student_notes")
+  260:         .select("note")
+  261:         .eq("teacher_profile_id", teacherProfileId)
+  262:         .eq("student_id", selStudentId)
+  263:         .maybeSingle(),
+  264:       // 옛 앱 이식 성찰 (legacy_reflections) — AI 세특 합산용
+  265:       supabase
+  266:         .from("legacy_reflections")
+  267:         .select("id, source_subject, activity_label, payload, legacy_created_at")
+  268:         .eq("student_id", selStudentId)
+  269:         .order("legacy_created_at", { ascending: false, nullsFirst: false }),
+  270:       // 설문 응답 (survey_responses) — 본인 학생의 응답 + surveys 메타 join
+  271:       supabase
+  272:         .from("survey_responses")
+  273:         .select(
+  274:           "id, answers, legacy_created_at, surveys(title, kind)"
+  275:         )
+  276:         .eq("student_id", selStudentId)
+  277:         .order("created_at", { ascending: false }),
+  278:     ]);
+  279: 
+  280:     const recordRows = (recRes.data ?? []) as unknown as RecordRow[];
+  281:     setRecords(recordRows);
+  282:     const marked = new Set<string>(
+  283:       ((prioRes.data ?? []) as { activity_response_id: string }[]).map(
+  284:         (r) => r.activity_response_id
+  285:       )
+  286:     );
+  287:     setMarkedIds(marked);
+  288:     // 기본 선택: 별표 표시된 것 + (별표 없으면 전체)
+  289:     setSelectedIds(
+  290:       marked.size > 0
+  291:         ? new Set(marked)
+  292:         : new Set(recordRows.map((r) => r.id))
+  293:     );
+  294:     setDrafts((draftRes.data ?? []) as DraftRow[]);
+  295:     const noteRow = noteRes.data as { note: string } | null;
+  296:     const initialNote = noteRow?.note ?? "";
+  297:     setNoteText(initialNote);
+  298:     setNoteOriginal(initialNote);
+  299:     setNoteSaved(false);
+  300:     setNoteError("");
+  301:     const lRows = (legacyRes.data ?? []) as LegacyReflectionRow[];
+  302:     const sRows = (surveyRes.data ?? []) as unknown as SurveyResponseRow[];
+  303:     setLegacyRecords(lRows);
+  304:     setSurveyRecords(sRows);
+  305:     setSelectedLegacyIds(new Set(lRows.map((r) => r.id)));
+  306:     setSelectedSurveyIds(new Set(sRows.map((r) => r.id)));
+  307:     setRecordsLoading(false);
+  308:     setSavedDraftId(null);
+  309:     setSaveOk(false);
+  310:   }, [selStudentId, schoolYear, teacherProfileId]);
+  311: 
+  312:   useEffect(() => {
+  313:     loadStudentData();
+  314:   }, [loadStudentData]);
+  315: 
+  316:   // 입력 컨텍스트 — 교사가 선택한 항목만, 별표/일반 구분 표시
+  317:   const inputContext = useMemo(() => {
+  318:     // chosen 0건이라도 옛 성찰·설문이 있으면 그것만으로 generate 가능.
+  319:     const chosen = records.filter((r) => selectedIds.has(r.id));
+  320:     const marked = chosen.filter((r) => markedIds.has(r.id));
+  321:     const others = chosen.filter((r) => !markedIds.has(r.id));
+  322:     const fmtLine = (r: RecordRow, prefix: string) => {
+  323:       const title = r.activities?.title ?? shortActivityTitle(r.activity_slug);
+  324:       const refl = extractAllReflections(r.reflection_data) || "(성찰 없음)";
+  325:       const ov = r.activity_slug ? overviews[r.activity_slug] : "";
+  326:       const ovLine = ov ? `\n  활동 개요: ${ov}` : "";
+  327:       return `${prefix} 활동: ${title}${ovLine}\n  성찰:\n${refl.split("\n").map((l) => `    ${l}`).join("\n")}`;
+  328:     };
+  329:     const blocks: string[] = [];
+  330:     if (marked.length > 0) {
+  331:       blocks.push(
+  332:         "## 학생이 강조한 활동/성찰 (생기부 후보)\n" +
+  333:           marked.map((r) => fmtLine(r, "★")).join("\n\n")
+  334:       );
+  335:     }
+  336:     if (others.length > 0) {
+  337:       blocks.push(
+  338:         "## 교사가 추가 선택한 활동/성찰\n" +
+  339:           others.map((r) => fmtLine(r, "·")).join("\n\n")
+  340:       );
+  341:     }
+  342:     // 옛 앱 이식 성찰 — 개별 선택된 행만 포함. 컬럼명 → 진짜 질문 매핑 적용.
+  343:     const chosenLegacy = legacyRecords.filter((r) => selectedLegacyIds.has(r.id));
+  344:     if (chosenLegacy.length > 0) {
+  345:       const lines = chosenLegacy
+  346:         .map((r) => {
+  347:           const labelMap = REFLECTION_LABELS[r.activity_label] ?? {};
+  348:           const fields = Object.entries(r.payload)
+  349:             .filter(([k]) => !["timestamp", "학번", "이름"].includes(k))
+  350:             .map(([k, v]) => {
+  351:               const value = String(v ?? "").trim();
+  352:               if (!value) return "";
+  353:               const prompt = labelMap[k] ?? k;
+  354:               return `    Q: ${prompt}\n    A: ${value}`;
+  355:             })
+  356:             .filter((s) => s)
+  357:             .join("\n");
+  358:           if (!fields) return null;
+  359:           const subj = r.source_subject ? ` [${r.source_subject}]` : "";
+  360:           return `· 활동: ${r.activity_label}${subj}\n${fields}`;
+  361:         })
+  362:         .filter((s): s is string => s !== null);
+  363:       if (lines.length > 0) {
+  364:         blocks.push(
+  365:           "## 옛 앱(Streamlit) 이식 성찰 — 이전 학습 이력\n" + lines.join("\n\n")
+  366:         );
+  367:       }
+  368:     }
+  369:     // 설문 응답 — 개별 선택된 행만 포함.
+  370:     const chosenSurvey = surveyRecords.filter((r) => selectedSurveyIds.has(r.id));
+  371:     if (chosenSurvey.length > 0) {
+  372:       const lines = chosenSurvey
+
+------------------------------------------------------------
+  402:   }
+  403:   function selectAll() {
+  404:     setSelectedIds(new Set(records.map((r) => r.id)));
+  405:   }
+  406:   function selectStarredOnly() {
+  407:     setSelectedIds(new Set(markedIds));
+  408:   }
+  409:   function clearAll() {
+  410:     setSelectedIds(new Set());
+  411:   }
+  412: 
+  413:   // 학생 메모 저장 — note 가 비어도 행 유지(다음 진입 시 빈 값으로 로드).
+  414:   // 빈 값으로 save = 사실상 delete 와 같은 효과. upsert 로 일관 처리.
+  415:   async function saveNote() {
+  416:     if (!selStudentId) return;
+  417:     setNoteSaving(true);
+  418:     setNoteError("");
+  419:     setNoteSaved(false);
+  420:     const { error } = await supabase.from("teacher_student_notes").upsert(
+  421:       {
+  422:         teacher_profile_id: teacherProfileId,
+  423:         student_id: selStudentId,
+  424:         note: noteText,
+  425:       },
+  426:       { onConflict: "teacher_profile_id,student_id" }
+  427:     );
+  428:     setNoteSaving(false);
+  429:     if (error) {
+  430:       setNoteError(error.message);
+  431:       return;
+  432:     }
+  433:     setNoteOriginal(noteText);
+  434:     setNoteSaved(true);
+  435:   }
+  436: 
+  437:   async function generate() {
+  438:     if (!selStudentId || !inputContext) {
+  439:       setGenError("학생을 선택하고 활동 기록이 있어야 생성할 수 있습니다.");
+  440:       return;
+  441:     }
+  442:     setGenerating(true);
+  443:     setGenError("");
+  444:     try {
+  445:       const res = await fetch("/api/teacher/sebteuk/generate", {
+
+------------------------------------------------------------
+  484:       const { error } = await supabase
+  485:         .from("sebteuk_drafts")
+  486:         .update({ body: body.trim(), ai_model: model })
+  487:         .eq("id", savedDraftId);
+  488:       if (error) {
+  489:         setSaveError(error.message);
+  490:         setSaving(false);
+  491:         return;
+  492:       }
+  493:     } else {
+  494:       const { data, error } = await supabase
+  495:         .from("sebteuk_drafts")
+  496:         .insert({
+  497:           teacher_id: teacherProfileId,
+  498:           student_id: selStudentId,
+  499:           school_year: schoolYear,
+  500:           body: body.trim(),
+  501:           ai_model: model,
+  502:           status: "draft",
+  503:         })
+  504:         .select("id")
+  505:         .single();
+  506:       if (error) {
+  507:         setSaveError(error.message);
+  508:         setSaving(false);
+  509:         return;
+  510:       }
+  511:       setSavedDraftId((data as { id: string }).id);
+  512:     }
+  513:     setSaveOk(true);
+  514:     setSaving(false);
+  515:     loadStudentData();
+  516:   }
+  517: 
+  518:   function loadDraft(d: DraftRow) {
+  519:     setBody(d.body);
+  520:     setSavedDraftId(d.id);
+  521:     if (d.ai_model) setModel(d.ai_model);
+
+------------------------------------------------------------
+  676:                   >
+  677:                     <label className="flex cursor-pointer items-start gap-2">
+  678:                       <input
+  679:                         type="checkbox"
+  680:                         checked={selected}
+  681:                         onChange={() => toggleSelected(r.id)}
+  682:                         className="mt-1 h-4 w-4 shrink-0"
+  683:                       />
+  684:                       <div className="flex-1 min-w-0">
+  685:                         <div className="flex flex-wrap items-center justify-between gap-2">
+  686:                           <span className="text-sm font-semibold text-white">
+  687:                             {marked ? "★ " : ""}
+  688:                             {r.activities?.title ?? shortActivityTitle(r.activity_slug)}
+  689:                           </span>
+  690:                           <span className="text-[11px] text-slate-400">
+  691:                             {formatDateTime(r.created_at)}
+  692:                           </span>
+  693:                         </div>
+  694:                         <div className="mt-1 flex flex-wrap gap-2 text-[11px]">
+  695:                           {r.subject ? (
+  696:                             <span className={accentText}>{r.subject}</span>
+  697:                           ) : null}
+  698:                           {r.activity_slug ? (
+  699:                             <span className="text-slate-500">
+  700:                               {r.activity_slug}
+  701:                             </span>
+  702:                           ) : null}
+  703:                         </div>
+  704:                         {(() => {
+  705:                           const refl = extractAllReflections(r.reflection_data);
+  706:                           return refl ? (
+  707:                             <p className="mt-2 whitespace-pre-wrap text-xs text-slate-300">
+  708:                               {refl}
+  709:                             </p>
+  710:                           ) : (
+  711:                             <p className="mt-2 text-[11px] text-slate-500">
+  712:                               성찰 없음
+  713:                             </p>
+  714:                           );
+  715:                         })()}
+  716:                       </div>
+  717:                     </label>
+  718:                   </li>
+  719:                 );
+  720:               })}
+  721:             </ul>
+  722:           )}
+  723:         </section>
+  724:       ) : null}
+  725: 
+  726:       {/* 2-1. 옛 앱 성찰 카드 목록 — 개별 선택 */}
+  727:       {selStudent && legacyRecords.length > 0 ? (
+  728:         <section className="rounded-2xl border border-amber-300/25 bg-amber-300/[0.04] p-5 sm:p-6">
+  729:           <div className="flex flex-wrap items-center justify-between gap-2">
+  730:             <h2 className="text-base font-bold">
+
+------------------------------------------------------------
+  800:                       ) : null}
+  801:                       {/* payload 의미 있는 답변 미리보기(최대 3 줄) — 진짜 질문 매핑 적용 */}
+  802:                       <div className="mt-2 space-y-0.5 text-[11px] text-slate-300">
+  803:                         {Object.entries(r.payload)
+  804:                           .filter(
+  805:                             ([k, v]) =>
+  806:                               !["timestamp", "학번", "이름"].includes(k) &&
+  807:                               String(v ?? "").trim()
+  808:                           )
+  809:                           .slice(0, 3)
+  810:                           .map(([k, v]) => {
+  811:                             const label =
+  812:                               REFLECTION_LABELS[r.activity_label]?.[k] ?? k;
+  813:                             return (
+  814:                               <div key={k} className="flex flex-col gap-0.5">
+  815:                                 <span className="text-[10px] text-slate-500">
+  816:                                   {label.length > 60
+  817:                                     ? label.slice(0, 60) + "…"
+  818:                                     : label}
+  819:                                 </span>
+  820:                                 <span className="truncate text-slate-200">
+  821:                                   {String(v)}
+  822:                                 </span>
+  823:                               </div>
+  824:                             );
+  825:                           })}
+  826:                       </div>
+  827:                     </div>
+  828:                   </label>
+  829:                 </li>
+  830:               );
+  831:             })}
+  832:           </ul>
+  833:         </section>
+  834:       ) : null}
+  835: 
+  836:       {/* 2-2. 사전/사후 설문 응답 — 개별 선택 */}
+  837:       {selStudent && surveyRecords.length > 0 ? (

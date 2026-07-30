@@ -1,0 +1,1135 @@
+﻿============================================================
+Mathlab 제출용 DB 구조 조사
+생성 시각: 2026-07-30 14:15:21
+대상 파일: .\supabase\submission_schema_clean.sql
+============================================================
+
+[1. CREATE TABLE 구문]
+
+CREATE TABLE public.activities (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    slug text NOT NULL,
+    title text NOT NULL,
+    description text,
+    subject text,
+    activity_type text,
+    created_at timestamp with time zone DEFAULT now(),
+    content_blocks jsonb
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.activity_overviews (
+    slug text NOT NULL,
+    overview text DEFAULT ''::text NOT NULL,
+    updated_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.activity_responses (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    activity_id uuid,
+    student_id uuid NOT NULL,
+    session_id uuid,
+    teacher_id uuid,
+    school_year integer NOT NULL,
+    grade integer NOT NULL,
+    class_number integer NOT NULL,
+    student_number integer NOT NULL,
+    subject text,
+    activity_slug text,
+    response_data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    reflection_data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    student_code text,
+    locked_at timestamp with time zone
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.activity_scores (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    student_id uuid NOT NULL,
+    activity_slug text NOT NULL,
+    subject text,
+    difficulty text,
+    score integer NOT NULL,
+    display_name text NOT NULL,
+    school_year integer,
+    grade integer,
+    class_number integer,
+    student_number integer,
+    meta jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT activity_scores_score_check CHECK ((score >= 0))
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.activity_visits (
+    id bigint NOT NULL,
+    profile_id uuid NOT NULL,
+    activity_slug text NOT NULL,
+    subject text,
+    visited_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.ai_usage_log (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    teacher_id uuid NOT NULL,
+    student_id uuid,
+    feature text DEFAULT 'sebteuk'::text NOT NULL,
+    model text NOT NULL,
+    input_tokens integer DEFAULT 0 NOT NULL,
+    output_tokens integer DEFAULT 0 NOT NULL,
+    cache_read_tokens integer DEFAULT 0 NOT NULL,
+    cache_write_tokens integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.app_settings (
+    key text NOT NULL,
+    value text NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.bingo_rooms (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    room_code text NOT NULL,
+    created_by uuid NOT NULL,
+    grade integer,
+    class_number integer,
+    status text DEFAULT 'active'::text NOT NULL,
+    state jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    group_id uuid,
+    CONSTRAINT bingo_rooms_status_check CHECK ((status = ANY (ARRAY['active'::text, 'ended'::text])))
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.class_birthdays (
+    student_id uuid NOT NULL,
+    birthday_month smallint NOT NULL,
+    birthday_day smallint NOT NULL,
+    school_year integer NOT NULL,
+    grade smallint NOT NULL,
+    class_number smallint NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT class_birthdays_birthday_day_check CHECK (((birthday_day >= 1) AND (birthday_day <= 31))),
+    CONSTRAINT class_birthdays_birthday_month_check CHECK (((birthday_month >= 1) AND (birthday_month <= 12)))
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.class_subject_permissions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    grade integer NOT NULL,
+    class_number integer NOT NULL,
+    subject text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.curriculum_units (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    subject text NOT NULL,
+    parent_id uuid,
+    unit_key text NOT NULL,
+    label text NOT NULL,
+    depth integer NOT NULL,
+    order_index integer DEFAULT 0 NOT NULL,
+    content_blocks jsonb,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.daily_class_overrides (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    teacher_id uuid NOT NULL,
+    date date NOT NULL,
+    grade integer NOT NULL,
+    class_number integer NOT NULL,
+    subject text NOT NULL,
+    action text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT daily_class_overrides_action_check CHECK ((action = ANY (ARRAY['add'::text, 'remove'::text])))
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.daily_schedule_meta (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    teacher_id uuid NOT NULL,
+    date date NOT NULL,
+    is_off boolean DEFAULT false NOT NULL,
+    notes text DEFAULT ''::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.feedback (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    profile_id uuid NOT NULL,
+    category text NOT NULL,
+    title text NOT NULL,
+    body text NOT NULL,
+    status text DEFAULT 'received'::text NOT NULL,
+    admin_reply text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    resolved_at timestamp with time zone,
+    CONSTRAINT feedback_category_check CHECK ((category = ANY (ARRAY['bug'::text, 'activity_request'::text, 'other'::text]))),
+    CONSTRAINT feedback_status_check CHECK ((status = ANY (ARRAY['received'::text, 'reviewing'::text, 'resolved'::text, 'rejected'::text])))
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.general_subject_permissions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    profile_id uuid NOT NULL,
+    subject text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.learning_progress (
+    profile_id uuid NOT NULL,
+    subject text NOT NULL,
+    unit_key text NOT NULL,
+    unit_title text NOT NULL,
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.legacy_reflections (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    student_id uuid NOT NULL,
+    source_subject text,
+    activity_label text NOT NULL,
+    payload jsonb NOT NULL,
+    legacy_created_at timestamp with time zone,
+    imported_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.legacy_users_audit (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    legacy_login_id text,
+    legacy_name text,
+    legacy_group text,
+    new_profile_id uuid,
+    status text,
+    note text,
+    imported_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.login_logs (
+    id bigint NOT NULL,
+    profile_id uuid NOT NULL,
+    log_date date NOT NULL,
+    logged_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.notices (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    title text NOT NULL,
+    body text NOT NULL,
+    target_kind text NOT NULL,
+    target_value text,
+    created_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT notices_target_kind_check CHECK ((target_kind = ANY (ARRAY['all'::text, 'role'::text, 'class'::text, 'profile'::text])))
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.notifications (
+    id bigint NOT NULL,
+    recipient_profile_id uuid NOT NULL,
+    type text NOT NULL,
+    title text NOT NULL,
+    body text,
+    ref_table text,
+    ref_id text,
+    read_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT notifications_type_check CHECK ((type = ANY (ARRAY['feedback_received'::text, 'feedback_replied'::text, 'response_locked'::text])))
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.profiles (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    login_id text NOT NULL,
+    name text NOT NULL,
+    role text DEFAULT 'general'::text NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    email text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_login_at timestamp with time zone,
+    must_change_password boolean DEFAULT false NOT NULL,
+    CONSTRAINT profiles_role_check CHECK ((role = ANY (ARRAY['admin'::text, 'teacher'::text, 'student'::text, 'general'::text]))),
+    CONSTRAINT profiles_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'locked'::text])))
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.progress_tracker (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    teacher_id uuid NOT NULL,
+    school_year integer NOT NULL,
+    date date NOT NULL,
+    grade integer NOT NULL,
+    class_number integer NOT NULL,
+    subject text NOT NULL,
+    lesson_topic text DEFAULT ''::text NOT NULL,
+    notes text DEFAULT ''::text NOT NULL,
+    activity_slug text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.reflection_priority (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    activity_response_id uuid NOT NULL,
+    student_id uuid NOT NULL,
+    marked boolean DEFAULT false NOT NULL,
+    priority_rank integer,
+    comment text DEFAULT ''::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.school_classes (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    grade integer NOT NULL,
+    class_number integer NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.sebteuk_drafts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    teacher_id uuid NOT NULL,
+    student_id uuid NOT NULL,
+    school_year integer NOT NULL,
+    body text DEFAULT ''::text NOT NULL,
+    ai_model text,
+    ai_usage jsonb,
+    status text DEFAULT 'draft'::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    finalized_at timestamp with time zone,
+    CONSTRAINT sebteuk_drafts_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'finalized'::text])))
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.sessions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    activity_id uuid,
+    title text NOT NULL,
+    join_code text NOT NULL,
+    teacher_name text,
+    is_active boolean DEFAULT true,
+    created_at timestamp with time zone DEFAULT now(),
+    teacher_id uuid,
+    subject text,
+    grade integer,
+    class_number integer,
+    content_blocks jsonb,
+    created_by uuid DEFAULT auth.uid()
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.student_roster (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    school_year integer NOT NULL,
+    grade integer NOT NULL,
+    class_number integer NOT NULL,
+    student_number integer NOT NULL,
+    student_code text NOT NULL,
+    name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.students (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    profile_id uuid NOT NULL,
+    school_year integer NOT NULL,
+    student_code text NOT NULL,
+    student_login_id text NOT NULL,
+    grade integer NOT NULL,
+    class_number integer NOT NULL,
+    student_number integer NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.study_group_members (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    group_id uuid NOT NULL,
+    profile_id uuid NOT NULL,
+    role text NOT NULL,
+    added_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT study_group_members_role_check CHECK ((role = ANY (ARRAY['teacher'::text, 'student'::text])))
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.study_group_subjects (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    group_id uuid NOT NULL,
+    subject text NOT NULL,
+    added_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.study_groups (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    name text NOT NULL,
+    note text DEFAULT ''::text NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.subjects (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    order_index integer
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.survey_responses (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    survey_id uuid NOT NULL,
+    student_id uuid,
+    answers jsonb NOT NULL,
+    is_legacy boolean DEFAULT false NOT NULL,
+    legacy_created_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    profile_id uuid,
+    respondent_kind text
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.surveys (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    slug text NOT NULL,
+    title text NOT NULL,
+    description text,
+    kind text,
+    questions jsonb NOT NULL,
+    is_active boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    consent_text text
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.teacher_permissions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    teacher_id uuid NOT NULL,
+    subject text NOT NULL,
+    grade integer NOT NULL,
+    class_number integer NOT NULL,
+    can_read_reflections boolean DEFAULT true NOT NULL,
+    can_manage_sessions boolean DEFAULT true NOT NULL,
+    can_manage_activities boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.teacher_student_notes (
+    teacher_profile_id uuid NOT NULL,
+    student_id uuid NOT NULL,
+    note text DEFAULT ''::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.teacher_subject_permissions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    profile_id uuid NOT NULL,
+    subject text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.teacher_unit_overrides (
+    teacher_profile_id uuid NOT NULL,
+    subject text NOT NULL,
+    unit_key text NOT NULL,
+    block_ids text[] DEFAULT '{}'::text[] NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.teachers (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    profile_id uuid NOT NULL,
+    teacher_group text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    ai_sebteuk_enabled boolean DEFAULT false NOT NULL,
+    allowed_sebteuk_models text[]
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.user_settings (
+    profile_id uuid NOT NULL,
+    weekly_goal integer,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT user_settings_weekly_goal_check CHECK (((weekly_goal IS NULL) OR ((weekly_goal >= 1) AND (weekly_goal <= 30))))
+);
+
+------------------------------------------------------------
+
+CREATE TABLE public.weekly_schedule (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    teacher_id uuid NOT NULL,
+    day_of_week smallint NOT NULL,
+    grade integer NOT NULL,
+    class_number integer NOT NULL,
+    subject text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT weekly_schedule_day_of_week_check CHECK (((day_of_week >= 0) AND (day_of_week <= 4)))
+);
+
+------------------------------------------------------------
+
+============================================================
+[2. 외래키 및 REFERENCES 구문]
+============================================================
+
+Line 2519: ADD CONSTRAINT activities_subject_fkey FOREIGN KEY (subject) REFERENCES public.subjects(name) ON UPDATE CASCADE ON DELETE RESTRICT;
+Line 2527: ADD CONSTRAINT activity_overviews_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+Line 2535: ADD CONSTRAINT activity_responses_activity_id_fkey FOREIGN KEY (activity_id) REFERENCES public.activities(id) ON DELETE RESTRICT;
+Line 2543: ADD CONSTRAINT activity_responses_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.sessions(id) ON DELETE SET NULL;
+Line 2551: ADD CONSTRAINT activity_responses_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id) ON DELETE CASCADE;
+Line 2559: ADD CONSTRAINT activity_responses_subject_fkey FOREIGN KEY (subject) REFERENCES public.subjects(name) ON UPDATE CASCADE ON DELETE RESTRICT;
+Line 2567: ADD CONSTRAINT activity_responses_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES public.teachers(id) ON DELETE SET NULL;
+Line 2575: ADD CONSTRAINT activity_scores_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id) ON DELETE CASCADE;
+Line 2583: ADD CONSTRAINT activity_visits_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2591: ADD CONSTRAINT ai_usage_log_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id) ON DELETE SET NULL;
+Line 2599: ADD CONSTRAINT ai_usage_log_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2607: ADD CONSTRAINT bingo_rooms_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2615: ADD CONSTRAINT bingo_rooms_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.study_groups(id) ON DELETE CASCADE;
+Line 2623: ADD CONSTRAINT class_birthdays_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id) ON DELETE CASCADE;
+Line 2631: ADD CONSTRAINT class_subject_permissions_subject_fkey FOREIGN KEY (subject) REFERENCES public.subjects(name) ON UPDATE CASCADE ON DELETE RESTRICT;
+Line 2639: ADD CONSTRAINT curriculum_units_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES public.curriculum_units(id) ON DELETE CASCADE;
+Line 2647: ADD CONSTRAINT curriculum_units_subject_fkey FOREIGN KEY (subject) REFERENCES public.subjects(name) ON UPDATE CASCADE ON DELETE RESTRICT;
+Line 2655: ADD CONSTRAINT daily_class_overrides_subject_fkey FOREIGN KEY (subject) REFERENCES public.subjects(name) ON UPDATE CASCADE ON DELETE RESTRICT;
+Line 2663: ADD CONSTRAINT daily_class_overrides_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2671: ADD CONSTRAINT daily_schedule_meta_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2679: ADD CONSTRAINT feedback_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2687: ADD CONSTRAINT general_subject_permissions_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2695: ADD CONSTRAINT general_subject_permissions_subject_fkey FOREIGN KEY (subject) REFERENCES public.subjects(name) ON UPDATE CASCADE ON DELETE RESTRICT;
+Line 2703: ADD CONSTRAINT learning_progress_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2711: ADD CONSTRAINT learning_progress_subject_fkey FOREIGN KEY (subject) REFERENCES public.subjects(name) ON UPDATE CASCADE ON DELETE RESTRICT;
+Line 2719: ADD CONSTRAINT legacy_reflections_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id) ON DELETE CASCADE;
+Line 2727: ADD CONSTRAINT legacy_users_audit_new_profile_id_fkey FOREIGN KEY (new_profile_id) REFERENCES public.profiles(id) ON DELETE SET NULL;
+Line 2735: ADD CONSTRAINT login_logs_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2743: ADD CONSTRAINT notices_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2751: ADD CONSTRAINT notifications_recipient_profile_id_fkey FOREIGN KEY (recipient_profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2759: ADD CONSTRAINT progress_tracker_subject_fkey FOREIGN KEY (subject) REFERENCES public.subjects(name) ON UPDATE CASCADE ON DELETE RESTRICT;
+Line 2767: ADD CONSTRAINT progress_tracker_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2775: ADD CONSTRAINT reflection_priority_activity_response_id_fkey FOREIGN KEY (activity_response_id) REFERENCES public.activity_responses(id) ON DELETE CASCADE;
+Line 2783: ADD CONSTRAINT reflection_priority_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id) ON DELETE CASCADE;
+Line 2791: ADD CONSTRAINT sebteuk_drafts_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id) ON DELETE CASCADE;
+Line 2799: ADD CONSTRAINT sebteuk_drafts_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2807: ADD CONSTRAINT sessions_activity_id_fkey FOREIGN KEY (activity_id) REFERENCES public.activities(id) ON DELETE SET NULL;
+Line 2815: ADD CONSTRAINT sessions_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.profiles(id);
+Line 2823: ADD CONSTRAINT sessions_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES public.teachers(id) ON DELETE SET NULL;
+Line 2831: ADD CONSTRAINT students_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2839: ADD CONSTRAINT study_group_members_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.study_groups(id) ON DELETE CASCADE;
+Line 2847: ADD CONSTRAINT study_group_members_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2855: ADD CONSTRAINT study_group_subjects_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.study_groups(id) ON DELETE CASCADE;
+Line 2863: ADD CONSTRAINT study_group_subjects_subject_fkey FOREIGN KEY (subject) REFERENCES public.subjects(name) ON UPDATE CASCADE ON DELETE RESTRICT;
+Line 2871: ADD CONSTRAINT study_groups_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.profiles(id) ON DELETE SET NULL;
+Line 2879: ADD CONSTRAINT survey_responses_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2887: ADD CONSTRAINT survey_responses_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id) ON DELETE CASCADE;
+Line 2895: ADD CONSTRAINT survey_responses_survey_id_fkey FOREIGN KEY (survey_id) REFERENCES public.surveys(id) ON DELETE CASCADE;
+Line 2903: ADD CONSTRAINT teacher_permissions_subject_fkey FOREIGN KEY (subject) REFERENCES public.subjects(name) ON UPDATE CASCADE ON DELETE RESTRICT;
+Line 2911: ADD CONSTRAINT teacher_permissions_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES public.teachers(id) ON DELETE CASCADE;
+Line 2919: ADD CONSTRAINT teacher_student_notes_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id) ON DELETE CASCADE;
+Line 2927: ADD CONSTRAINT teacher_student_notes_teacher_profile_id_fkey FOREIGN KEY (teacher_profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2935: ADD CONSTRAINT teacher_subject_permissions_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2943: ADD CONSTRAINT teacher_subject_permissions_subject_fkey FOREIGN KEY (subject) REFERENCES public.subjects(name) ON UPDATE CASCADE ON DELETE RESTRICT;
+Line 2951: ADD CONSTRAINT teacher_unit_overrides_subject_fkey FOREIGN KEY (subject) REFERENCES public.subjects(name) ON UPDATE CASCADE ON DELETE RESTRICT;
+Line 2959: ADD CONSTRAINT teacher_unit_overrides_teacher_profile_id_fkey FOREIGN KEY (teacher_profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2967: ADD CONSTRAINT teachers_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2975: ADD CONSTRAINT user_settings_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+Line 2983: ADD CONSTRAINT weekly_schedule_subject_fkey FOREIGN KEY (subject) REFERENCES public.subjects(name) ON UPDATE CASCADE ON DELETE RESTRICT;
+Line 2991: ADD CONSTRAINT weekly_schedule_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+
+============================================================
+[3. 함수, 트리거, RLS 정책]
+============================================================
+
+Line 38: CREATE FUNCTION public.activity_leaderboard(p_activity_slug text, p_limit integer DEFAULT 20) RETURNS TABLE(rank bigint, display_name text, grade integer, class_number integer, best_score integer, best_difficulty text, is_me boolean)
+Line 70: CREATE FUNCTION public.check_student_roster(p_school_year integer, p_student_code text, p_name text) RETURNS boolean
+Line 88: CREATE FUNCTION public.clear_must_change_password() RETURNS void
+Line 102: CREATE FUNCTION public.get_class_birthday_stats(p_year integer, p_grade integer, p_class integer) RETURNS TABLE(birthday_month smallint, birthday_day smallint, cnt integer)
+Line 149: CREATE FUNCTION public.handle_new_auth_user() RETURNS trigger
+Line 225: CREATE FUNCTION public.is_admin() RETURNS boolean
+Line 242: CREATE FUNCTION public.is_group_member(p_group_id uuid) RETURNS boolean
+Line 258: CREATE FUNCTION public.is_staff() RETURNS boolean
+Line 275: CREATE FUNCTION public.notify_feedback_received() RETURNS trigger
+Line 300: CREATE FUNCTION public.notify_feedback_replied() RETURNS trigger
+Line 327: CREATE FUNCTION public.notify_response_locked() RETURNS trigger
+Line 357: CREATE FUNCTION public.set_activity_overviews_updated_at() RETURNS trigger
+Line 371: CREATE FUNCTION public.set_bingo_rooms_updated_at() RETURNS trigger
+Line 385: CREATE FUNCTION public.set_daily_schedule_meta_updated_at() RETURNS trigger
+Line 399: CREATE FUNCTION public.set_progress_tracker_updated_at() RETURNS trigger
+Line 413: CREATE FUNCTION public.set_reflection_priority_updated_at() RETURNS trigger
+Line 427: CREATE FUNCTION public.set_sebteuk_drafts_updated_at() RETURNS trigger
+Line 441: CREATE FUNCTION public.set_study_groups_updated_at() RETURNS trigger
+Line 452: CREATE FUNCTION public.set_survey_response_kind() RETURNS trigger
+Line 471: CREATE FUNCTION public.set_surveys_updated_at() RETURNS trigger
+Line 482: CREATE FUNCTION public.set_teacher_student_notes_updated_at() RETURNS trigger
+Line 496: CREATE FUNCTION public.set_teacher_unit_overrides_updated_at() RETURNS trigger
+Line 510: CREATE FUNCTION public.set_user_settings_updated_at() RETURNS trigger
+Line 524: CREATE FUNCTION public.student_can_see_teacher_override(p_teacher_profile_id uuid, p_subject text) RETURNS boolean
+Line 545: CREATE FUNCTION public.submit_activity_score(p_activity_slug text, p_subject text, p_difficulty text, p_score integer, p_meta jsonb DEFAULT '{}'::jsonb) RETURNS uuid
+Line 587: CREATE FUNCTION public.submit_class_birthday(p_month integer, p_day integer) RETURNS void
+Line 636: CREATE FUNCTION public.teacher_can_see_profile(p_profile_id uuid) RETURNS boolean
+Line 653: CREATE FUNCTION public.teacher_has_class(p_grade integer, p_class integer) RETURNS boolean
+Line 674: CREATE FUNCTION public.teacher_has_class_subject(p_grade integer, p_class integer, p_subject text) RETURNS boolean
+Line 2413: CREATE TRIGGER activity_overviews_set_updated_at BEFORE UPDATE ON public.activity_overviews FOR EACH ROW EXECUTE FUNCTION public.set_activity_overviews_updated_at();
+Line 2420: CREATE TRIGGER bingo_rooms_set_updated_at BEFORE UPDATE ON public.bingo_rooms FOR EACH ROW EXECUTE FUNCTION public.set_bingo_rooms_updated_at();
+Line 2427: CREATE TRIGGER daily_schedule_meta_set_updated_at BEFORE UPDATE ON public.daily_schedule_meta FOR EACH ROW EXECUTE FUNCTION public.set_daily_schedule_meta_updated_at();
+Line 2434: CREATE TRIGGER notify_feedback_received_after_insert AFTER INSERT ON public.feedback FOR EACH ROW EXECUTE FUNCTION public.notify_feedback_received();
+Line 2441: CREATE TRIGGER notify_feedback_replied_after_update AFTER UPDATE ON public.feedback FOR EACH ROW EXECUTE FUNCTION public.notify_feedback_replied();
+Line 2448: CREATE TRIGGER notify_response_locked_after_update AFTER UPDATE ON public.activity_responses FOR EACH ROW EXECUTE FUNCTION public.notify_response_locked();
+Line 2455: CREATE TRIGGER progress_tracker_set_updated_at BEFORE UPDATE ON public.progress_tracker FOR EACH ROW EXECUTE FUNCTION public.set_progress_tracker_updated_at();
+Line 2462: CREATE TRIGGER reflection_priority_set_updated_at BEFORE UPDATE ON public.reflection_priority FOR EACH ROW EXECUTE FUNCTION public.set_reflection_priority_updated_at();
+Line 2469: CREATE TRIGGER sebteuk_drafts_set_updated_at BEFORE UPDATE ON public.sebteuk_drafts FOR EACH ROW EXECUTE FUNCTION public.set_sebteuk_drafts_updated_at();
+Line 2476: CREATE TRIGGER study_groups_set_updated_at BEFORE UPDATE ON public.study_groups FOR EACH ROW EXECUTE FUNCTION public.set_study_groups_updated_at();
+Line 2483: CREATE TRIGGER survey_responses_set_kind BEFORE INSERT ON public.survey_responses FOR EACH ROW EXECUTE FUNCTION public.set_survey_response_kind();
+Line 2490: CREATE TRIGGER surveys_set_updated_at BEFORE UPDATE ON public.surveys FOR EACH ROW EXECUTE FUNCTION public.set_surveys_updated_at();
+Line 2497: CREATE TRIGGER teacher_student_notes_set_updated_at BEFORE UPDATE ON public.teacher_student_notes FOR EACH ROW EXECUTE FUNCTION public.set_teacher_student_notes_updated_at();
+Line 2504: CREATE TRIGGER teacher_unit_overrides_set_updated_at BEFORE UPDATE ON public.teacher_unit_overrides FOR EACH ROW EXECUTE FUNCTION public.set_teacher_unit_overrides_updated_at();
+Line 2511: CREATE TRIGGER user_settings_set_updated_at BEFORE UPDATE ON public.user_settings FOR EACH ROW EXECUTE FUNCTION public.set_user_settings_updated_at();
+Line 2998: CREATE POLICY "Allow public read activities" ON public.activities FOR SELECT TO authenticated, anon USING (true);
+Line 3005: CREATE POLICY "Allow public read sessions" ON public.sessions FOR SELECT TO authenticated, anon USING (true);
+Line 3012: ALTER TABLE public.activities ENABLE ROW LEVEL SECURITY;
+Line 3018: ALTER TABLE public.activity_overviews ENABLE ROW LEVEL SECURITY;
+Line 3024: CREATE POLICY activity_overviews_admin_all ON public.activity_overviews TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3031: CREATE POLICY activity_overviews_read ON public.activity_overviews FOR SELECT TO authenticated USING (true);
+Line 3038: ALTER TABLE public.activity_responses ENABLE ROW LEVEL SECURITY;
+Line 3044: ALTER TABLE public.activity_scores ENABLE ROW LEVEL SECURITY;
+Line 3050: ALTER TABLE public.activity_visits ENABLE ROW LEVEL SECURITY;
+Line 3056: CREATE POLICY activity_visits_admin_all ON public.activity_visits TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3063: CREATE POLICY activity_visits_owner_insert ON public.activity_visits FOR INSERT TO authenticated WITH CHECK ((profile_id = auth.uid()));
+Line 3070: CREATE POLICY activity_visits_owner_select ON public.activity_visits FOR SELECT TO authenticated USING ((profile_id = auth.uid()));
+Line 3077: CREATE POLICY activity_visits_teacher_class_select ON public.activity_visits FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+Line 3086: CREATE POLICY "admin all activity_responses" ON public.activity_responses TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3093: CREATE POLICY "admin all activity_scores" ON public.activity_scores TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3100: CREATE POLICY "admin all app_settings" ON public.app_settings TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3107: CREATE POLICY "admin all class_birthdays" ON public.class_birthdays TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3114: CREATE POLICY "admin all class_subject_permissions" ON public.class_subject_permissions TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3121: CREATE POLICY "admin all curriculum_units" ON public.curriculum_units TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3128: CREATE POLICY "admin all general_subject_permissions" ON public.general_subject_permissions TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3135: CREATE POLICY "admin all profiles" ON public.profiles TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3142: CREATE POLICY "admin all school_classes" ON public.school_classes TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3149: CREATE POLICY "admin all student_roster" ON public.student_roster TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3156: CREATE POLICY "admin all students" ON public.students TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3163: CREATE POLICY "admin all subjects" ON public.subjects TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3170: CREATE POLICY "admin all teacher_permissions" ON public.teacher_permissions TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3177: CREATE POLICY "admin all teacher_subject_permissions" ON public.teacher_subject_permissions TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3184: CREATE POLICY "admin all teachers" ON public.teachers TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3191: CREATE POLICY "admin updates activities" ON public.activities FOR UPDATE TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3198: ALTER TABLE public.ai_usage_log ENABLE ROW LEVEL SECURITY;
+Line 3204: CREATE POLICY ai_usage_log_admin_all ON public.ai_usage_log TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3211: CREATE POLICY ai_usage_log_teacher_insert ON public.ai_usage_log FOR INSERT TO authenticated WITH CHECK ((teacher_id = auth.uid()));
+Line 3218: CREATE POLICY ai_usage_log_teacher_select ON public.ai_usage_log FOR SELECT TO authenticated USING ((teacher_id = auth.uid()));
+Line 3225: CREATE POLICY "anon read app_settings" ON public.app_settings FOR SELECT TO anon USING (true);
+Line 3232: ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
+Line 3238: CREATE POLICY "authenticated read curriculum_units" ON public.curriculum_units FOR SELECT TO authenticated USING (true);
+Line 3245: CREATE POLICY "authenticated read subjects" ON public.subjects FOR SELECT TO authenticated USING (true);
+Line 3252: ALTER TABLE public.bingo_rooms ENABLE ROW LEVEL SECURITY;
+Line 3258: CREATE POLICY bingo_rooms_delete ON public.bingo_rooms FOR DELETE TO authenticated USING (((created_by = auth.uid()) OR public.is_admin()));
+Line 3265: CREATE POLICY bingo_rooms_insert ON public.bingo_rooms FOR INSERT TO authenticated WITH CHECK (((created_by = auth.uid()) AND (public.is_admin() OR (EXISTS ( SELECT 1
+Line 3274: CREATE POLICY bingo_rooms_select ON public.bingo_rooms FOR SELECT TO authenticated USING (true);
+Line 3281: CREATE POLICY bingo_rooms_update ON public.bingo_rooms FOR UPDATE TO authenticated USING (((created_by = auth.uid()) OR public.is_admin())) WITH CHECK (((created_by = auth.uid()) OR public.is_admin()));
+Line 3288: ALTER TABLE public.class_birthdays ENABLE ROW LEVEL SECURITY;
+Line 3294: ALTER TABLE public.class_subject_permissions ENABLE ROW LEVEL SECURITY;
+Line 3300: ALTER TABLE public.curriculum_units ENABLE ROW LEVEL SECURITY;
+Line 3306: ALTER TABLE public.daily_class_overrides ENABLE ROW LEVEL SECURITY;
+Line 3312: CREATE POLICY daily_class_overrides_admin_all ON public.daily_class_overrides TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3319: CREATE POLICY daily_class_overrides_owner_all ON public.daily_class_overrides TO authenticated USING ((teacher_id = auth.uid())) WITH CHECK ((teacher_id = auth.uid()));
+Line 3326: CREATE POLICY daily_class_overrides_student_class_select ON public.daily_class_overrides FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+Line 3335: ALTER TABLE public.daily_schedule_meta ENABLE ROW LEVEL SECURITY;
+Line 3341: CREATE POLICY daily_schedule_meta_admin_all ON public.daily_schedule_meta TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3348: CREATE POLICY daily_schedule_meta_owner_all ON public.daily_schedule_meta TO authenticated USING ((teacher_id = auth.uid())) WITH CHECK ((teacher_id = auth.uid()));
+Line 3355: ALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;
+Line 3361: CREATE POLICY feedback_admin_all ON public.feedback TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3368: CREATE POLICY feedback_owner_insert ON public.feedback FOR INSERT TO authenticated WITH CHECK ((profile_id = auth.uid()));
+Line 3375: CREATE POLICY feedback_owner_select ON public.feedback FOR SELECT TO authenticated USING ((profile_id = auth.uid()));
+Line 3382: CREATE POLICY "general reads own subjects" ON public.general_subject_permissions FOR SELECT TO authenticated USING ((profile_id = auth.uid()));
+Line 3389: ALTER TABLE public.general_subject_permissions ENABLE ROW LEVEL SECURITY;
+Line 3395: ALTER TABLE public.learning_progress ENABLE ROW LEVEL SECURITY;
+Line 3401: CREATE POLICY learning_progress_admin_all ON public.learning_progress TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3408: CREATE POLICY learning_progress_owner_all ON public.learning_progress TO authenticated USING ((profile_id = auth.uid())) WITH CHECK ((profile_id = auth.uid()));
+Line 3415: ALTER TABLE public.legacy_reflections ENABLE ROW LEVEL SECURITY;
+Line 3421: CREATE POLICY legacy_reflections_admin_all ON public.legacy_reflections TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3428: CREATE POLICY legacy_reflections_owner_select ON public.legacy_reflections FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+Line 3437: CREATE POLICY legacy_reflections_teacher_select ON public.legacy_reflections FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+Line 3446: ALTER TABLE public.legacy_users_audit ENABLE ROW LEVEL SECURITY;
+Line 3452: CREATE POLICY legacy_users_audit_admin_all ON public.legacy_users_audit TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3459: ALTER TABLE public.login_logs ENABLE ROW LEVEL SECURITY;
+Line 3465: CREATE POLICY login_logs_admin_all ON public.login_logs TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3472: CREATE POLICY login_logs_owner_insert ON public.login_logs FOR INSERT TO authenticated WITH CHECK ((profile_id = auth.uid()));
+Line 3479: CREATE POLICY login_logs_owner_select ON public.login_logs FOR SELECT TO authenticated USING ((profile_id = auth.uid()));
+Line 3486: ALTER TABLE public.notices ENABLE ROW LEVEL SECURITY;
+Line 3492: CREATE POLICY notices_admin_all ON public.notices TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3499: CREATE POLICY notices_user_select ON public.notices FOR SELECT TO authenticated USING (((target_kind = 'all'::text) OR ((target_kind = 'profile'::text) AND (target_value = (auth.uid())::text)) OR ((target_kind = 'role'::text) AND (target_value = ( SELECT profiles.role
+Line 3510: ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+Line 3516: CREATE POLICY notifications_admin_all ON public.notifications TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3523: CREATE POLICY notifications_owner_select ON public.notifications FOR SELECT TO authenticated USING ((recipient_profile_id = auth.uid()));
+Line 3530: CREATE POLICY notifications_owner_update ON public.notifications FOR UPDATE TO authenticated USING ((recipient_profile_id = auth.uid())) WITH CHECK ((recipient_profile_id = auth.uid()));
+Line 3537: CREATE POLICY "owner or admin deletes sessions" ON public.sessions FOR DELETE TO authenticated USING ((public.is_admin() OR (created_by = auth.uid())));
+Line 3544: CREATE POLICY "owner or admin updates sessions" ON public.sessions FOR UPDATE TO authenticated USING ((public.is_admin() OR (created_by = auth.uid()))) WITH CHECK ((public.is_admin() OR (created_by = auth.uid())));
+Line 3551: ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+Line 3557: ALTER TABLE public.progress_tracker ENABLE ROW LEVEL SECURITY;
+Line 3563: CREATE POLICY progress_tracker_admin_all ON public.progress_tracker TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3570: CREATE POLICY progress_tracker_owner_all ON public.progress_tracker TO authenticated USING ((teacher_id = auth.uid())) WITH CHECK ((teacher_id = auth.uid()));
+Line 3577: CREATE POLICY progress_tracker_student_class_select ON public.progress_tracker FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+Line 3586: ALTER TABLE public.reflection_priority ENABLE ROW LEVEL SECURITY;
+Line 3592: CREATE POLICY reflection_priority_admin_all ON public.reflection_priority TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3599: CREATE POLICY reflection_priority_owner_all ON public.reflection_priority TO authenticated USING ((EXISTS ( SELECT 1
+Line 3610: CREATE POLICY reflection_priority_teacher_class_select ON public.reflection_priority FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+Line 3620: ALTER TABLE public.school_classes ENABLE ROW LEVEL SECURITY;
+Line 3626: ALTER TABLE public.sebteuk_drafts ENABLE ROW LEVEL SECURITY;
+Line 3632: CREATE POLICY sebteuk_drafts_admin_all ON public.sebteuk_drafts TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3639: CREATE POLICY sebteuk_drafts_teacher_delete ON public.sebteuk_drafts FOR DELETE TO authenticated USING ((teacher_id = auth.uid()));
+Line 3646: CREATE POLICY sebteuk_drafts_teacher_insert ON public.sebteuk_drafts FOR INSERT TO authenticated WITH CHECK ((((teacher_id = auth.uid()) AND (EXISTS ( SELECT 1
+Line 3655: CREATE POLICY sebteuk_drafts_teacher_select ON public.sebteuk_drafts FOR SELECT TO authenticated USING ((teacher_id = auth.uid()));
+Line 3662: CREATE POLICY sebteuk_drafts_teacher_update ON public.sebteuk_drafts FOR UPDATE TO authenticated USING ((teacher_id = auth.uid())) WITH CHECK ((teacher_id = auth.uid()));
+Line 3669: CREATE POLICY "self reads own profile" ON public.profiles FOR SELECT TO authenticated USING ((id = auth.uid()));
+Line 3676: ALTER TABLE public.sessions ENABLE ROW LEVEL SECURITY;
+Line 3682: CREATE POLICY "staff writes sessions" ON public.sessions FOR INSERT TO authenticated WITH CHECK (public.is_staff());
+Line 3689: CREATE POLICY "student inserts own activity_responses" ON public.activity_responses FOR INSERT TO authenticated WITH CHECK ((EXISTS ( SELECT 1
+Line 3698: CREATE POLICY "student own all class_birthdays" ON public.class_birthdays TO authenticated USING ((student_id IN ( SELECT students.id
+Line 3709: CREATE POLICY "student reads own activity_responses" ON public.activity_responses FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+Line 3718: CREATE POLICY "student reads own activity_scores" ON public.activity_scores FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+Line 3727: CREATE POLICY "student reads own class subjects" ON public.class_subject_permissions FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+Line 3736: CREATE POLICY "student reads own students" ON public.students FOR SELECT TO authenticated USING ((profile_id = auth.uid()));
+Line 3743: CREATE POLICY "student updates own activity_responses" ON public.activity_responses FOR UPDATE TO authenticated USING (((locked_at IS NULL) AND (student_id IN ( SELECT students.id
+Line 3754: ALTER TABLE public.student_roster ENABLE ROW LEVEL SECURITY;
+Line 3760: ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
+Line 3766: ALTER TABLE public.study_group_members ENABLE ROW LEVEL SECURITY;
+Line 3772: CREATE POLICY study_group_members_admin_all ON public.study_group_members TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3779: CREATE POLICY study_group_members_select ON public.study_group_members FOR SELECT TO authenticated USING ((public.is_admin() OR (profile_id = auth.uid()) OR public.is_group_member(group_id)));
+Line 3786: ALTER TABLE public.study_group_subjects ENABLE ROW LEVEL SECURITY;
+Line 3792: CREATE POLICY study_group_subjects_admin_all ON public.study_group_subjects TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3799: CREATE POLICY study_group_subjects_select ON public.study_group_subjects FOR SELECT TO authenticated USING ((public.is_admin() OR public.is_group_member(group_id)));
+Line 3806: ALTER TABLE public.study_groups ENABLE ROW LEVEL SECURITY;
+Line 3812: CREATE POLICY study_groups_admin_all ON public.study_groups TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3819: CREATE POLICY study_groups_select ON public.study_groups FOR SELECT TO authenticated USING ((public.is_admin() OR public.is_group_member(id)));
+Line 3826: ALTER TABLE public.subjects ENABLE ROW LEVEL SECURITY;
+Line 3832: ALTER TABLE public.survey_responses ENABLE ROW LEVEL SECURITY;
+Line 3838: CREATE POLICY survey_responses_admin_all ON public.survey_responses TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3845: CREATE POLICY survey_responses_owner_insert ON public.survey_responses FOR INSERT TO authenticated WITH CHECK ((profile_id = auth.uid()));
+Line 3852: CREATE POLICY survey_responses_owner_select ON public.survey_responses FOR SELECT TO authenticated USING ((profile_id = auth.uid()));
+Line 3859: CREATE POLICY survey_responses_owner_update ON public.survey_responses FOR UPDATE TO authenticated USING ((profile_id = auth.uid())) WITH CHECK ((profile_id = auth.uid()));
+Line 3866: CREATE POLICY survey_responses_teacher_select ON public.survey_responses FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+Line 3875: ALTER TABLE public.surveys ENABLE ROW LEVEL SECURITY;
+Line 3881: CREATE POLICY surveys_admin_all ON public.surveys TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3888: CREATE POLICY surveys_select ON public.surveys FOR SELECT TO authenticated USING (true);
+Line 3895: CREATE POLICY "teacher deletes scoped activity_responses" ON public.activity_responses FOR DELETE TO authenticated USING (public.teacher_has_class_subject(grade, class_number, subject));
+Line 3902: CREATE POLICY "teacher reads own permissions" ON public.teacher_permissions FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+Line 3911: CREATE POLICY "teacher reads own subjects" ON public.teacher_subject_permissions FOR SELECT TO authenticated USING ((profile_id = auth.uid()));
+Line 3918: CREATE POLICY "teacher reads own teacher row" ON public.teachers FOR SELECT TO authenticated USING ((profile_id = auth.uid()));
+Line 3925: CREATE POLICY "teacher reads scoped activity_responses" ON public.activity_responses FOR SELECT TO authenticated USING (public.teacher_has_class_subject(grade, class_number, subject));
+Line 3932: CREATE POLICY "teacher reads scoped activity_scores" ON public.activity_scores FOR SELECT TO authenticated USING (public.teacher_has_class_subject(grade, class_number, subject));
+Line 3939: CREATE POLICY "teacher reads scoped student profiles" ON public.profiles FOR SELECT TO authenticated USING (public.teacher_can_see_profile(id));
+Line 3946: CREATE POLICY "teacher reads scoped students" ON public.students FOR SELECT TO authenticated USING (public.teacher_has_class(grade, class_number));
+Line 3953: CREATE POLICY "teacher updates scoped activity_responses" ON public.activity_responses FOR UPDATE TO authenticated USING (public.teacher_has_class_subject(grade, class_number, subject)) WITH CHECK (public.teacher_has_class_subject(grade, class_number, subject));
+Line 3960: ALTER TABLE public.teacher_permissions ENABLE ROW LEVEL SECURITY;
+Line 3966: ALTER TABLE public.teacher_student_notes ENABLE ROW LEVEL SECURITY;
+Line 3972: CREATE POLICY teacher_student_notes_admin_all ON public.teacher_student_notes TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 3979: CREATE POLICY teacher_student_notes_owner_all ON public.teacher_student_notes TO authenticated USING ((teacher_profile_id = auth.uid())) WITH CHECK ((teacher_profile_id = auth.uid()));
+Line 3986: ALTER TABLE public.teacher_subject_permissions ENABLE ROW LEVEL SECURITY;
+Line 3992: ALTER TABLE public.teacher_unit_overrides ENABLE ROW LEVEL SECURITY;
+Line 3998: CREATE POLICY teacher_unit_overrides_admin_all ON public.teacher_unit_overrides TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 4005: CREATE POLICY teacher_unit_overrides_owner_all ON public.teacher_unit_overrides TO authenticated USING ((teacher_profile_id = auth.uid())) WITH CHECK ((teacher_profile_id = auth.uid()));
+Line 4012: CREATE POLICY teacher_unit_overrides_student_class_select ON public.teacher_unit_overrides FOR SELECT TO authenticated USING (public.student_can_see_teacher_override(teacher_profile_id, subject));
+Line 4019: ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
+Line 4025: ALTER TABLE public.user_settings ENABLE ROW LEVEL SECURITY;
+Line 4031: CREATE POLICY user_settings_admin_all ON public.user_settings TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 4038: CREATE POLICY user_settings_owner_all ON public.user_settings TO authenticated USING ((profile_id = auth.uid())) WITH CHECK ((profile_id = auth.uid()));
+Line 4045: ALTER TABLE public.weekly_schedule ENABLE ROW LEVEL SECURITY;
+Line 4051: CREATE POLICY weekly_schedule_admin_all ON public.weekly_schedule TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
+Line 4058: CREATE POLICY weekly_schedule_owner_all ON public.weekly_schedule TO authenticated USING ((teacher_id = auth.uid())) WITH CHECK ((teacher_id = auth.uid()));
+Line 4065: CREATE POLICY weekly_schedule_student_class_select ON public.weekly_schedule FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+
+============================================================
+[4. 앱 코드에서 사용하는 Supabase 테이블]
+============================================================
+
+C:\git-math\mathlab-submission-clean\app\admin\activities\page.tsx:107: const { error: e } = await supabase.from("activities").insert({
+C:\git-math\mathlab-submission-clean\app\admin\activities\page.tsx:139: .from("activities")
+C:\git-math\mathlab-submission-clean\app\admin\activities\page.tsx:64: .from("activities")
+C:\git-math\mathlab-submission-clean\app\admin\activities\page.tsx:70: .from("subjects")
+C:\git-math\mathlab-submission-clean\app\admin\curriculum\[unitId]\blocks\page.tsx:22: .from("curriculum_units")
+C:\git-math\mathlab-submission-clean\app\admin\curriculum\page.tsx:22: .from("subjects")
+C:\git-math\mathlab-submission-clean\app\admin\curriculum\page.tsx:26: .from("curriculum_units")
+C:\git-math\mathlab-submission-clean\app\admin\feedback\page.tsx:108: .from("feedback")
+C:\git-math\mathlab-submission-clean\app\admin\feedback\page.tsx:128: const { error } = await supabase.from("feedback").delete().eq("id", rowId);
+C:\git-math\mathlab-submission-clean\app\admin\feedback\page.tsx:57: .from("feedback")
+C:\git-math\mathlab-submission-clean\app\admin\groups\page.tsx:235: .from("study_groups")
+C:\git-math\mathlab-submission-clean\app\admin\groups\page.tsx:251: const { error } = await supabase.from("study_groups").delete().eq("id", group.id);
+C:\git-math\mathlab-submission-clean\app\admin\groups\page.tsx:325: .from("study_group_members")
+C:\git-math\mathlab-submission-clean\app\admin\groups\page.tsx:373: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\admin\groups\page.tsx:388: const { error } = await supabase.from("study_group_members").insert({
+C:\git-math\mathlab-submission-clean\app\admin\groups\page.tsx:404: const { error } = await supabase.from("study_group_members").update({ role }).eq("id", memberId);
+C:\git-math\mathlab-submission-clean\app\admin\groups\page.tsx:414: const { error } = await supabase.from("study_group_members").delete().eq("id", member.id);
+C:\git-math\mathlab-submission-clean\app\admin\groups\page.tsx:537: .from("study_group_subjects")
+C:\git-math\mathlab-submission-clean\app\admin\groups\page.tsx:556: .from("study_group_subjects")
+C:\git-math\mathlab-submission-clean\app\admin\groups\page.tsx:569: const { error } = await supabase.from("study_group_subjects").delete().eq("id", row.id);
+C:\git-math\mathlab-submission-clean\app\admin\groups\page.tsx:69: .from("study_groups")
+C:\git-math\mathlab-submission-clean\app\admin\groups\page.tsx:72: supabase.from("subjects").select("id, name").order("name"),
+C:\git-math\mathlab-submission-clean\app\admin\groups\page.tsx:97: .from("study_groups")
+C:\git-math\mathlab-submission-clean\app\admin\layout.tsx:42: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\admin\members\page.tsx:113: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\admin\members\page.tsx:40: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\admin\members\page.tsx:64: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\admin\members\page.tsx:78: .from("teachers")
+C:\git-math\mathlab-submission-clean\app\admin\members\page.tsx:91: .from("teachers")
+C:\git-math\mathlab-submission-clean\app\admin\notices\page.tsx:106: .from("school_classes")
+C:\git-math\mathlab-submission-clean\app\admin\notices\page.tsx:132: .from("notices")
+C:\git-math\mathlab-submission-clean\app\admin\notices\page.tsx:157: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\admin\notices\page.tsx:217: const { error } = await supabase.from("notices").insert({
+C:\git-math\mathlab-submission-clean\app\admin\notices\page.tsx:238: const { error } = await supabase.from("notices").delete().eq("id", id);
+C:\git-math\mathlab-submission-clean\app\admin\notices\page.tsx:270: .from("notices")
+C:\git-math\mathlab-submission-clean\app\admin\overviews\page.tsx:104: supabase.from("activity_overviews").select("slug, overview"),
+C:\git-math\mathlab-submission-clean\app\admin\overviews\page.tsx:249: .from("activity_overviews")
+C:\git-math\mathlab-submission-clean\app\admin\overviews\page.tsx:96: supabase.from("subjects").select("name, order_index").order("order_index"),
+C:\git-math\mathlab-submission-clean\app\admin\overviews\page.tsx:98: .from("curriculum_units")
+C:\git-math\mathlab-submission-clean\app\admin\page.tsx:109: .from("students")
+C:\git-math\mathlab-submission-clean\app\admin\page.tsx:63: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\admin\page.tsx:67: .from("feedback")
+C:\git-math\mathlab-submission-clean\app\admin\page.tsx:71: .from("login_logs")
+C:\git-math\mathlab-submission-clean\app\admin\page.tsx:75: .from("activity_visits")
+C:\git-math\mathlab-submission-clean\app\admin\page.tsx:86: .from("activity_visits")
+C:\git-math\mathlab-submission-clean\app\admin\page.tsx:90: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\app\admin\roster\page.tsx:156: .from("student_roster")
+C:\git-math\mathlab-submission-clean\app\admin\roster\page.tsx:171: .from("student_roster")
+C:\git-math\mathlab-submission-clean\app\admin\roster\page.tsx:232: .from("student_roster")
+C:\git-math\mathlab-submission-clean\app\admin\scores\page.tsx:105: .from("activity_scores")
+C:\git-math\mathlab-submission-clean\app\admin\scores\page.tsx:56: .from("activity_scores")
+C:\git-math\mathlab-submission-clean\app\admin\settings\page.tsx:123: const { error } = await supabase.from("subjects").insert({ name });
+C:\git-math\mathlab-submission-clean\app\admin\settings\page.tsx:143: .from("subjects")
+C:\git-math\mathlab-submission-clean\app\admin\settings\page.tsx:167: .from("subjects")
+C:\git-math\mathlab-submission-clean\app\admin\settings\page.tsx:197: supabase.from("subjects").update({ order_index: otherOrder }).eq("id", me.id),
+C:\git-math\mathlab-submission-clean\app\admin\settings\page.tsx:198: supabase.from("subjects").update({ order_index: myOrder }).eq("id", other.id),
+C:\git-math\mathlab-submission-clean\app\admin\settings\page.tsx:228: .from("school_classes")
+C:\git-math\mathlab-submission-clean\app\admin\settings\page.tsx:250: .from("school_classes")
+C:\git-math\mathlab-submission-clean\app\admin\settings\page.tsx:47: .from("subjects")
+C:\git-math\mathlab-submission-clean\app\admin\settings\page.tsx:52: .from("school_classes")
+C:\git-math\mathlab-submission-clean\app\admin\settings\page.tsx:57: .from("app_settings")
+C:\git-math\mathlab-submission-clean\app\admin\settings\page.tsx:99: .from("app_settings")
+C:\git-math\mathlab-submission-clean\app\admin\subjects\page.tsx:115: .from("class_subject_permissions")
+C:\git-math\mathlab-submission-clean\app\admin\subjects\page.tsx:136: const { error } = await supabase.from("general_subject_permissions").insert({
+C:\git-math\mathlab-submission-clean\app\admin\subjects\page.tsx:159: .from("general_subject_permissions")
+C:\git-math\mathlab-submission-clean\app\admin\subjects\page.tsx:180: const { error } = await supabase.from("teacher_subject_permissions").insert({
+C:\git-math\mathlab-submission-clean\app\admin\subjects\page.tsx:203: .from("teacher_subject_permissions")
+C:\git-math\mathlab-submission-clean\app\admin\subjects\page.tsx:478: .from("subjects")
+C:\git-math\mathlab-submission-clean\app\admin\subjects\page.tsx:483: .from("school_classes")
+C:\git-math\mathlab-submission-clean\app\admin\subjects\page.tsx:488: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\admin\subjects\page.tsx:493: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\admin\subjects\page.tsx:498: .from("class_subject_permissions")
+C:\git-math\mathlab-submission-clean\app\admin\subjects\page.tsx:501: .from("general_subject_permissions")
+C:\git-math\mathlab-submission-clean\app\admin\subjects\page.tsx:504: .from("teacher_subject_permissions")
+C:\git-math\mathlab-submission-clean\app\admin\subjects\page.tsx:90: const { error } = await supabase.from("class_subject_permissions").insert({
+C:\git-math\mathlab-submission-clean\app\admin\surveys\[id]\page.tsx:113: .from("surveys")
+C:\git-math\mathlab-submission-clean\app\admin\surveys\[id]\page.tsx:122: .from("survey_responses")
+C:\git-math\mathlab-submission-clean\app\admin\surveys\[id]\page.tsx:79: .from("surveys")
+C:\git-math\mathlab-submission-clean\app\admin\surveys\[id]\page.tsx:84: .from("survey_responses")
+C:\git-math\mathlab-submission-clean\app\admin\surveys\[id]\page.tsx:91: supabase.from("students").select("id, grade"),
+C:\git-math\mathlab-submission-clean\app\admin\surveys\page.tsx:153: ? await supabase.from("surveys").update(payload).eq("id", editingId)
+C:\git-math\mathlab-submission-clean\app\admin\surveys\page.tsx:154: : await supabase.from("surveys").insert(payload);
+C:\git-math\mathlab-submission-clean\app\admin\surveys\page.tsx:166: .from("surveys")
+C:\git-math\mathlab-submission-clean\app\admin\surveys\page.tsx:181: const { error: e } = await supabase.from("surveys").delete().eq("id", s.id);
+C:\git-math\mathlab-submission-clean\app\admin\surveys\page.tsx:62: .from("surveys")
+C:\git-math\mathlab-submission-clean\app\admin\surveys\page.tsx:68: supabase.from("survey_responses").select("survey_id, respondent_kind"),
+C:\git-math\mathlab-submission-clean\app\admin\teachers\page.tsx:116: .from("teacher_permissions")
+C:\git-math\mathlab-submission-clean\app\admin\teachers\page.tsx:277: .from("teachers")
+C:\git-math\mathlab-submission-clean\app\admin\teachers\page.tsx:283: supabase.from("subjects").select("name").order("name"),
+C:\git-math\mathlab-submission-clean\app\admin\teachers\page.tsx:285: .from("school_classes")
+C:\git-math\mathlab-submission-clean\app\admin\teachers\page.tsx:89: const { error } = await supabase.from("teacher_permissions").insert({
+C:\git-math\mathlab-submission-clean\app\api\admin\delete-member\route.ts:34: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\api\admin\delete-member\route.ts:82: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\api\admin\reset-password\route.ts:28: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\api\teacher\sebteuk\generate\route.ts:236: await supabase.from("ai_usage_log").insert({
+C:\git-math\mathlab-submission-clean\app\api\teacher\sebteuk\generate\route.ts:43: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\api\teacher\sebteuk\generate\route.ts:60: .from("teachers")
+C:\git-math\mathlab-submission-clean\app\general\layout.tsx:53: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\general\login\page.tsx:65: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\general\page.tsx:104: .from("learning_progress")
+C:\git-math\mathlab-submission-clean\app\general\page.tsx:48: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\general\page.tsx:62: .from("subjects")
+C:\git-math\mathlab-submission-clean\app\general\page.tsx:68: .from("general_subject_permissions")
+C:\git-math\mathlab-submission-clean\app\general\page.tsx:77: .from("subjects")
+C:\git-math\mathlab-submission-clean\app\general\page.tsx:92: .from("activity_visits")
+C:\git-math\mathlab-submission-clean\app\general\page.tsx:95: .from("activity_visits")
+C:\git-math\mathlab-submission-clean\app\general\page.tsx:99: .from("activity_visits")
+C:\git-math\mathlab-submission-clean\app\join\page.tsx:106: .from("sessions")
+C:\git-math\mathlab-submission-clean\app\join\page.tsx:49: .from("students")
+C:\git-math\mathlab-submission-clean\app\learn\page.tsx:18: .from("curriculum_units")
+C:\git-math\mathlab-submission-clean\app\learn\page.tsx:59: .from("students")
+C:\git-math\mathlab-submission-clean\app\student\activity\page.tsx:57: .from("students")
+C:\git-math\mathlab-submission-clean\app\student\activity\page.tsx:76: .from("activity_visits")
+C:\git-math\mathlab-submission-clean\app\student\growth\page.tsx:58: .from("students")
+C:\git-math\mathlab-submission-clean\app\student\growth\page.tsx:77: .from("activity_visits")
+C:\git-math\mathlab-submission-clean\app\student\growth\page.tsx:82: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\app\student\home\page.tsx:145: .from("activity_visits")
+C:\git-math\mathlab-submission-clean\app\student\home\page.tsx:148: .from("activity_visits")
+C:\git-math\mathlab-submission-clean\app\student\home\page.tsx:154: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\app\student\home\page.tsx:159: .from("reflection_priority")
+C:\git-math\mathlab-submission-clean\app\student\home\page.tsx:165: .from("activity_visits")
+C:\git-math\mathlab-submission-clean\app\student\home\page.tsx:193: .from("subjects")
+C:\git-math\mathlab-submission-clean\app\student\home\page.tsx:207: .from("class_subject_permissions")
+C:\git-math\mathlab-submission-clean\app\student\home\page.tsx:231: .from("learning_progress")
+C:\git-math\mathlab-submission-clean\app\student\home\page.tsx:259: .from("curriculum_units")
+C:\git-math\mathlab-submission-clean\app\student\home\page.tsx:74: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\student\home\page.tsx:87: .from("students")
+C:\git-math\mathlab-submission-clean\app\student\layout.tsx:54: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\student\login\page.tsx:84: .from("students")
+C:\git-math\mathlab-submission-clean\app\student\reflections\page.tsx:107: .from("students")
+C:\git-math\mathlab-submission-clean\app\student\reflections\page.tsx:131: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\app\student\reflections\page.tsx:138: .from("reflection_priority")
+C:\git-math\mathlab-submission-clean\app\student\reflections\page.tsx:170: .from("reflection_priority")
+C:\git-math\mathlab-submission-clean\app\student\reflections\page.tsx:185: .from("reflection_priority")
+C:\git-math\mathlab-submission-clean\app\student\reflections\page.tsx:211: .from("reflection_priority")
+C:\git-math\mathlab-submission-clean\app\student\reflections\page.tsx:262: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\app\student\session\[joinCode]\page.tsx:65: .from("students")
+C:\git-math\mathlab-submission-clean\app\student\session\[joinCode]\page.tsx:75: .from("sessions")
+C:\git-math\mathlab-submission-clean\app\teacher\activities\[activityId]\blocks\page.tsx:60: .from("activities")
+C:\git-math\mathlab-submission-clean\app\teacher\activities\page.tsx:37: .from("activities")
+C:\git-math\mathlab-submission-clean\app\teacher\layout.tsx:55: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\teacher\lesson-blocks\page.tsx:24: .from("subjects")
+C:\git-math\mathlab-submission-clean\app\teacher\lesson-blocks\page.tsx:30: .from("teachers")
+C:\git-math\mathlab-submission-clean\app\teacher\lesson-blocks\page.tsx:36: .from("teacher_permissions")
+C:\git-math\mathlab-submission-clean\app\teacher\lesson-blocks\page.tsx:44: .from("subjects")
+C:\git-math\mathlab-submission-clean\app\teacher\lesson-blocks\page.tsx:59: .from("curriculum_units")
+C:\git-math\mathlab-submission-clean\app\teacher\lesson-blocks\page.tsx:71: .from("teacher_unit_overrides")
+C:\git-math\mathlab-submission-clean\app\teacher\login\page.tsx:65: .from("profiles")
+C:\git-math\mathlab-submission-clean\app\teacher\page.tsx:133: .from("subjects")
+C:\git-math\mathlab-submission-clean\app\teacher\page.tsx:143: .from("teacher_subject_permissions")
+C:\git-math\mathlab-submission-clean\app\teacher\page.tsx:150: .from("subjects")
+C:\git-math\mathlab-submission-clean\app\teacher\page.tsx:42: .from("teachers")
+C:\git-math\mathlab-submission-clean\app\teacher\page.tsx:55: .from("teachers")
+C:\git-math\mathlab-submission-clean\app\teacher\page.tsx:61: .from("teacher_permissions")
+C:\git-math\mathlab-submission-clean\app\teacher\page.tsx:73: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\app\teacher\page.tsx:76: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\app\teacher\page.tsx:79: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\app\teacher\progress\history\page.tsx:126: .from("teachers")
+C:\git-math\mathlab-submission-clean\app\teacher\progress\history\page.tsx:132: .from("teacher_permissions")
+C:\git-math\mathlab-submission-clean\app\teacher\progress\history\page.tsx:81: .from("progress_tracker")
+C:\git-math\mathlab-submission-clean\app\teacher\progress\history\page.tsx:86: .from("daily_schedule_meta")
+C:\git-math\mathlab-submission-clean\app\teacher\progress\history\page.tsx:91: .from("weekly_schedule")
+C:\git-math\mathlab-submission-clean\app\teacher\progress\history\page.tsx:95: .from("daily_class_overrides")
+C:\git-math\mathlab-submission-clean\app\teacher\progress\page.tsx:147: .from("teachers")
+C:\git-math\mathlab-submission-clean\app\teacher\progress\page.tsx:154: .from("teacher_permissions")
+C:\git-math\mathlab-submission-clean\app\teacher\progress\page.tsx:188: .from("progress_tracker")
+C:\git-math\mathlab-submission-clean\app\teacher\progress\page.tsx:196: .from("weekly_schedule")
+C:\git-math\mathlab-submission-clean\app\teacher\progress\page.tsx:200: .from("daily_schedule_meta")
+C:\git-math\mathlab-submission-clean\app\teacher\progress\page.tsx:206: .from("daily_class_overrides")
+C:\git-math\mathlab-submission-clean\app\teacher\progress\schedule\page.tsx:35: .from("teachers")
+C:\git-math\mathlab-submission-clean\app\teacher\progress\schedule\page.tsx:41: .from("teacher_permissions")
+C:\git-math\mathlab-submission-clean\app\teacher\progress\schedule\page.tsx:55: .from("weekly_schedule")
+C:\git-math\mathlab-submission-clean\app\teacher\records\page.tsx:53: .from("teacher_permissions")
+C:\git-math\mathlab-submission-clean\app\teacher\records\page.tsx:69: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\app\teacher\sebteuk\list\page.tsx:19: .from("teachers")
+C:\git-math\mathlab-submission-clean\app\teacher\sebteuk\page.tsx:28: .from("teachers")
+C:\git-math\mathlab-submission-clean\app\teacher\sessions\[sessionId]\edit\page.tsx:43: .from("sessions")
+C:\git-math\mathlab-submission-clean\app\teacher\sessions\[sessionId]\lesson\page.tsx:45: .from("sessions")
+C:\git-math\mathlab-submission-clean\app\teacher\sessions\[sessionId]\page.tsx:153: .from("sessions")
+C:\git-math\mathlab-submission-clean\app\teacher\sessions\[sessionId]\page.tsx:174: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\app\teacher\sessions\page.tsx:122: .from("activities")
+C:\git-math\mathlab-submission-clean\app\teacher\sessions\page.tsx:127: .from("sessions")
+C:\git-math\mathlab-submission-clean\app\teacher\sessions\page.tsx:157: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\components\activities\ActivityContext.tsx:66: .from("students")
+C:\git-math\mathlab-submission-clean\components\activities\ActivityContext.tsx:71: await supabase.from("activity_visits").insert({
+C:\git-math\mathlab-submission-clean\components\activities\gifted\4-euclidea\euclidea-bingo\EuclideaBingo.tsx:59: .from("profiles")
+C:\git-math\mathlab-submission-clean\components\activities\gifted\4-euclidea\euclidea-bingo\EuclideaBingo.tsx:69: .from("students")
+C:\git-math\mathlab-submission-clean\components\activities\gifted\4-euclidea\euclidea-bingo\EuclideaBingo.tsx:84: .from("study_groups")
+C:\git-math\mathlab-submission-clean\components\activities\probability\2-1-prob-concept\birthday-paradox-mini\BirthdayParadoxMini.tsx:769: .from("profiles")
+C:\git-math\mathlab-submission-clean\components\activities\probability\2-1-prob-concept\birthday-paradox-mini\BirthdayParadoxMini.tsx:780: .from("students")
+C:\git-math\mathlab-submission-clean\components\activities\probability\2-1-prob-concept\birthday-paradox-mini\BirthdayParadoxMini.tsx:800: .from("class_birthdays")
+C:\git-math\mathlab-submission-clean\components\activities\probability\2-1-prob-concept\birthday-paradox-mini\BirthdayParadoxMini.tsx:820: .from("teacher_permissions")
+C:\git-math\mathlab-submission-clean\components\activities\probability\2-1-prob-concept\birthday-paradox-mini\BirthdayParadoxMini.tsx:831: .from("school_classes")
+C:\git-math\mathlab-submission-clean\components\activities\ProbabilitySimulator.tsx:196: .from("students")
+C:\git-math\mathlab-submission-clean\components\activities\ProbabilitySimulator.tsx:221: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\components\admin\AccessStats.tsx:77: .from("login_logs")
+C:\git-math\mathlab-submission-clean\components\admin\AccessStats.tsx:82: supabase.from("profiles").select("id, role"),
+C:\git-math\mathlab-submission-clean\components\admin\AiSebteukToggleList.tsx:35: .from("teachers")
+C:\git-math\mathlab-submission-clean\components\admin\AiSebteukToggleList.tsx:54: .from("teachers")
+C:\git-math\mathlab-submission-clean\components\admin\AiSebteukToggleList.tsx:74: .from("teachers")
+C:\git-math\mathlab-submission-clean\components\admin\AiUsageStats.tsx:83: .from("ai_usage_log")
+C:\git-math\mathlab-submission-clean\components\admin\ContentStats.tsx:62: .from("activity_visits")
+C:\git-math\mathlab-submission-clean\components\admin\CurriculumEditor.tsx:142: const { error: e } = await supabase.from("curriculum_units").insert({
+C:\git-math\mathlab-submission-clean\components\admin\CurriculumEditor.tsx:174: .from("curriculum_units")
+C:\git-math\mathlab-submission-clean\components\admin\CurriculumEditor.tsx:197: .from("curriculum_units")
+C:\git-math\mathlab-submission-clean\components\admin\CurriculumEditor.tsx:201: .from("curriculum_units")
+C:\git-math\mathlab-submission-clean\components\admin\CurriculumEditor.tsx:226: .from("curriculum_units")
+C:\git-math\mathlab-submission-clean\components\admin\MembersDirectory.tsx:134: .from("profiles")
+C:\git-math\mathlab-submission-clean\components\admin\MembersDirectory.tsx:139: .from("login_logs")
+C:\git-math\mathlab-submission-clean\components\admin\MembersDirectory.tsx:143: supabase.from("activity_visits").select("profile_id"),
+C:\git-math\mathlab-submission-clean\components\admin\MembersDirectory.tsx:145: supabase.from("activity_responses").select("student_id"),
+C:\git-math\mathlab-submission-clean\components\admin\MembersDirectory.tsx:147: .from("students")
+C:\git-math\mathlab-submission-clean\components\admin\MembersDirectory.tsx:285: supabase.from("profiles").update({ name }).eq("id", m.id),
+C:\git-math\mathlab-submission-clean\components\admin\MembersDirectory.tsx:287: .from("students")
+C:\git-math\mathlab-submission-clean\components\admin\MembershipStats.tsx:46: supabase.from("profiles").select("role"),
+C:\git-math\mathlab-submission-clean\components\admin\MembershipStats.tsx:49: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\components\admin\MembershipStats.tsx:53: .from("activity_visits")
+C:\git-math\mathlab-submission-clean\components\admin\MembershipStats.tsx:56: supabase.from("activity_responses").select("student_id"),
+C:\git-math\mathlab-submission-clean\components\admin\MembershipStats.tsx:60: .from("activity_visits")
+C:\git-math\mathlab-submission-clean\components\admin\MembershipStats.tsx:91: const studRes = await supabase.from("students").select("profile_id");
+C:\git-math\mathlab-submission-clean\components\auth\LoginLogger.tsx:25: await supabase.from("login_logs").upsert(
+C:\git-math\mathlab-submission-clean\components\feedback\MyFeedbackPanel.tsx:63: .from("feedback")
+C:\git-math\mathlab-submission-clean\components\feedback\MyFeedbackPanel.tsx:91: const { error } = await supabase.from("feedback").insert({
+C:\git-math\mathlab-submission-clean\components\landing\LandingLoginForm.tsx:52: .from("profiles")
+C:\git-math\mathlab-submission-clean\components\learn\LearnBrowser.tsx:205: .from("learning_progress")
+C:\git-math\mathlab-submission-clean\components\learn\LearnBrowser.tsx:208: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\components\learn\LearnBrowser.tsx:352: await supabase.from("learning_progress").upsert(
+C:\git-math\mathlab-submission-clean\components\notices\NoticeBoard.tsx:40: .from("notices")
+C:\git-math\mathlab-submission-clean\components\notifications\NotificationBell.tsx:121: .from("notifications")
+C:\git-math\mathlab-submission-clean\components\notifications\NotificationBell.tsx:135: .from("notifications")
+C:\git-math\mathlab-submission-clean\components\notifications\NotificationBell.tsx:76: supabase.from("profiles").select("role").eq("id", user.id).maybeSingle(),
+C:\git-math\mathlab-submission-clean\components\notifications\NotificationBell.tsx:78: .from("notifications")
+C:\git-math\mathlab-submission-clean\components\notifications\NotificationsList.tsx:118: .from("notifications")
+C:\git-math\mathlab-submission-clean\components\notifications\NotificationsList.tsx:130: await supabase.from("notifications").update({ read_at: next }).eq("id", n.id);
+C:\git-math\mathlab-submission-clean\components\notifications\NotificationsList.tsx:140: .from("notifications")
+C:\git-math\mathlab-submission-clean\components\notifications\NotificationsList.tsx:75: .from("notifications")
+C:\git-math\mathlab-submission-clean\components\profile\MyProfilePanel.tsx:123: .from("teachers")
+C:\git-math\mathlab-submission-clean\components\profile\MyProfilePanel.tsx:129: .from("teacher_permissions")
+C:\git-math\mathlab-submission-clean\components\profile\MyProfilePanel.tsx:66: .from("profiles")
+C:\git-math\mathlab-submission-clean\components\profile\MyProfilePanel.tsx:94: .from("students")
+C:\git-math\mathlab-submission-clean\components\student\ActivityResponsesPanel.tsx:46: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\components\student\GamificationCard.tsx:118: .from("user_settings")
+C:\git-math\mathlab-submission-clean\components\student\GamificationCard.tsx:43: .from("activity_visits")
+C:\git-math\mathlab-submission-clean\components\student\GamificationCard.tsx:49: .from("user_settings")
+C:\git-math\mathlab-submission-clean\components\student\GamificationCard.tsx:93: .from("user_settings")
+C:\git-math\mathlab-submission-clean\components\student\LegacyReflectionsSection.tsx:37: .from("legacy_reflections")
+C:\git-math\mathlab-submission-clean\components\students\StudentsExplorer.tsx:52: .from("students")
+C:\git-math\mathlab-submission-clean\components\students\StudentsExplorer.tsx:60: supabase.from("legacy_reflections").select("student_id"),
+C:\git-math\mathlab-submission-clean\components\students\StudentsExplorer.tsx:61: supabase.from("activity_responses").select("student_id"),
+C:\git-math\mathlab-submission-clean\components\surveys\SurveyAnswerPanel.tsx:138: .from("students")
+C:\git-math\mathlab-submission-clean\components\surveys\SurveyAnswerPanel.tsx:151: .from("survey_responses")
+C:\git-math\mathlab-submission-clean\components\surveys\SurveyAnswerPanel.tsx:154: : await supabase.from("survey_responses").insert(payload);
+C:\git-math\mathlab-submission-clean\components\surveys\SurveyAnswerPanel.tsx:72: .from("surveys")
+C:\git-math\mathlab-submission-clean\components\surveys\SurveyAnswerPanel.tsx:80: .from("survey_responses")
+C:\git-math\mathlab-submission-clean\components\teacher\LessonBlocksEditor.tsx:250: .from("teacher_unit_overrides")
+C:\git-math\mathlab-submission-clean\components\teacher\LessonBlocksEditor.tsx:293: .from("teacher_unit_overrides")
+C:\git-math\mathlab-submission-clean\components\teacher\LockManager.tsx:49: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\components\teacher\LockManager.tsx:89: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\components\teacher\progress\ProgressGrid.tsx:218: .from("progress_tracker")
+C:\git-math\mathlab-submission-clean\components\teacher\progress\ProgressGrid.tsx:253: .from("daily_class_overrides")
+C:\git-math\mathlab-submission-clean\components\teacher\progress\ProgressGrid.tsx:266: .from("daily_class_overrides")
+C:\git-math\mathlab-submission-clean\components\teacher\progress\ProgressGrid.tsx:320: .from("progress_tracker")
+C:\git-math\mathlab-submission-clean\components\teacher\progress\ProgressGrid.tsx:327: .from("daily_class_overrides")
+C:\git-math\mathlab-submission-clean\components\teacher\progress\ProgressGrid.tsx:366: .from("daily_schedule_meta")
+C:\git-math\mathlab-submission-clean\components\teacher\progress\ProgressGrid.tsx:387: .from("daily_schedule_meta")
+C:\git-math\mathlab-submission-clean\components\teacher\progress\ScheduleEditor.tsx:67: .from("weekly_schedule")
+C:\git-math\mathlab-submission-clean\components\teacher\progress\ScheduleEditor.tsx:82: .from("weekly_schedule")
+C:\git-math\mathlab-submission-clean\components\teacher\ResponseDeleteButton.tsx:39: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukList.tsx:170: .from("sebteuk_drafts")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukList.tsx:194: .from("sebteuk_drafts")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukList.tsx:66: .from("sebteuk_drafts")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukWorkflow.tsx:146: .from("students")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukWorkflow.tsx:158: .from("teachers")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukWorkflow.tsx:164: .from("teacher_permissions")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukWorkflow.tsx:173: .from("students")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukWorkflow.tsx:205: .from("activity_overviews")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukWorkflow.tsx:238: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukWorkflow.tsx:245: .from("reflection_priority")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukWorkflow.tsx:250: .from("sebteuk_drafts")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukWorkflow.tsx:259: .from("teacher_student_notes")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukWorkflow.tsx:266: .from("legacy_reflections")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukWorkflow.tsx:272: .from("survey_responses")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukWorkflow.tsx:420: const { error } = await supabase.from("teacher_student_notes").upsert(
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukWorkflow.tsx:485: .from("sebteuk_drafts")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukWorkflow.tsx:495: .from("sebteuk_drafts")
+C:\git-math\mathlab-submission-clean\components\teacher\sebteuk\SebteukWorkflow.tsx:528: .from("sebteuk_drafts")
+C:\git-math\mathlab-submission-clean\components\teacher\SessionCreateForm.tsx:58: .from("sessions")
+C:\git-math\mathlab-submission-clean\components\teacher\SessionDeleteButton.tsx:49: .from("sessions")
+C:\git-math\mathlab-submission-clean\components\teacher\SessionStatusButton.tsx:37: .from("sessions")
+C:\git-math\mathlab-submission-clean\lib\activities\submitReflection.ts:41: .from("students")
+C:\git-math\mathlab-submission-clean\lib\activities\submitReflection.ts:84: .from("activity_responses")
+C:\git-math\mathlab-submission-clean\lib\ai\enabledModels.ts:24: .from("app_settings")
+C:\git-math\mathlab-submission-clean\lib\ai\enabledModels.ts:51: .from("app_settings")
+C:\git-math\mathlab-submission-clean\lib\ai\enabledModels.ts:71: .from("teachers")
+C:\git-math\mathlab-submission-clean\lib\auth\requireGeneral.ts:28: .from("profiles")
+C:\git-math\mathlab-submission-clean\lib\auth\requireStudent.ts:28: .from("profiles")
+C:\git-math\mathlab-submission-clean\lib\auth\requireTeacher.ts:28: .from("profiles")
+C:\git-math\mathlab-submission-clean\lib\auth\requireUser.ts:27: .from("profiles")
+C:\git-math\mathlab-submission-clean\lib\bingo\rooms.ts:100: .from("bingo_rooms")
+C:\git-math\mathlab-submission-clean\lib\bingo\rooms.ts:120: .from("bingo_rooms")
+C:\git-math\mathlab-submission-clean\lib\bingo\rooms.ts:142: .from("bingo_rooms")
+C:\git-math\mathlab-submission-clean\lib\bingo\rooms.ts:168: .from("bingo_rooms")
+C:\git-math\mathlab-submission-clean\lib\bingo\rooms.ts:193: .from("bingo_rooms")
+C:\git-math\mathlab-submission-clean\lib\bingo\rooms.ts:204: .from("bingo_rooms")
+C:\git-math\mathlab-submission-clean\lib\bingo\rooms.ts:217: .from("bingo_rooms")
+C:\git-math\mathlab-submission-clean\lib\bingo\rooms.ts:39: .from("bingo_rooms")
+C:\git-math\mathlab-submission-clean\lib\bingo\rooms.ts:58: .from("bingo_rooms")
+C:\git-math\mathlab-submission-clean\lib\curriculum\accessibleSubjects.ts:24: const { data } = await supabase.from("subjects").select("name");
+C:\git-math\mathlab-submission-clean\lib\curriculum\accessibleSubjects.ts:32: .from("teachers")
+C:\git-math\mathlab-submission-clean\lib\curriculum\accessibleSubjects.ts:38: .from("teacher_permissions")
+C:\git-math\mathlab-submission-clean\lib\curriculum\accessibleSubjects.ts:45: .from("teacher_subject_permissions")
+C:\git-math\mathlab-submission-clean\lib\curriculum\accessibleSubjects.ts:50: .from("class_subject_permissions")
+C:\git-math\mathlab-submission-clean\lib\curriculum\accessibleSubjects.ts:56: .from("general_subject_permissions")
+C:\git-math\mathlab-submission-clean\lib\curriculum\accessibleSubjects.ts:63: .from("study_group_subjects")
+C:\git-math\mathlab-submission-clean\lib\curriculum\accessibleSubjects.ts:80: .from("subjects")
+C:\git-math\mathlab-submission-clean\lib\curriculum\lessonOverrides.ts:38: .from("teacher_unit_overrides")
+C:\git-math\mathlab-submission-clean\lib\groups\permissions.ts:32: .from("study_group_members")
+C:\git-math\mathlab-submission-clean\lib\groups\permissions.ts:40: .from("study_group_subjects")
+C:\git-math\mathlab-submission-clean\lib\settings\schoolYear.ts:10: .from("app_settings")

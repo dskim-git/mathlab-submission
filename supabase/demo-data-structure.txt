@@ -1,0 +1,157 @@
+﻿============================================================
+Mathlab 시연 계정 및 데이터 구조 상세 조사
+생성 시각: 2026-07-30 14:20:31
+============================================================
+
+[1. handle_new_auth_user 함수 본문]
+
+CREATE FUNCTION public.handle_new_auth_user() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  meta_login_id     text := nullif(trim(new.raw_user_meta_data->>'login_id'), '');
+  meta_name         text := coalesce(nullif(trim(new.raw_user_meta_data->>'name'), ''), '이름 미입력');
+  meta_role         text := new.raw_user_meta_data->>'role';
+  meta_school_year  integer := nullif(new.raw_user_meta_data->>'school_year', '')::integer;
+  meta_student_code text := nullif(trim(new.raw_user_meta_data->>'student_code'), '');
+  safe_role         text;
+  r                 student_roster%rowtype;
+begin
+  -- 가입자가 스스로 admin 이 되는 것을 차단한다.
+  safe_role := case
+    when meta_role in ('teacher', 'student', 'general') then meta_role
+    else 'general'
+  end;
+
+  if safe_role = 'student' then
+    -- 명렬표 매칭(학번 + 이름). 일치해야 가입 허용 + 자동 승인.
+    select * into r
+    from student_roster sr
+    where sr.school_year = meta_school_year
+      and sr.student_code = meta_student_code
+      and sr.name = meta_name
+    limit 1;
+
+    if not found then
+      raise exception '명렬표에서 일치하는 학생을 찾을 수 없습니다.';
+    end if;
+
+    insert into profiles (id, login_id, name, role, status, email)
+    values (
+      new.id,
+      coalesce(meta_login_id, r.school_year::text || r.student_code),
+      r.name,                                  -- 이름은 명렬표 기준(권위)
+      'student',
+      'approved',                              -- 명렬표 일치 → 자동 승인
+      new.email
+    )
+    on conflict (id) do nothing;
+
+    insert into students (
+      profile_id, school_year, student_code, student_login_id,
+      grade, class_number, student_number
+    )
+    values (
+      new.id, r.school_year, r.student_code, r.school_year::text || r.student_code,
+      r.grade, r.class_number, r.student_number
+    )
+    on conflict (profile_id) do nothing;
+
+  else
+    -- 교사/일반: 항상 승인 대기로 시작.
+    insert into profiles (id, login_id, name, role, status, email)
+    values (
+      new.id,
+      coalesce(meta_login_id, new.email),
+      meta_name,
+      safe_role,
+      'pending',
+      new.email
+    )
+    on conflict (id) do nothing;
+  end if;
+
+  return new;
+end;
+$$;
+
+
+--
+-- Name: is_admin(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+============================================================
+[2. auth.users 연결 트리거]
+============================================================
+
+-- Name: handle_new_auth_user(); Type: FUNCTION; Schema: public; Owner: -
+CREATE FUNCTION public.handle_new_auth_user() RETURNS trigger
+ADD CONSTRAINT activity_overviews_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+============================================================
+[3. 핵심 테이블의 PRIMARY KEY 및 UNIQUE 제약조건]
+============================================================
+
+
+### profiles
+ADD CONSTRAINT profiles_login_id_key UNIQUE (login_id)
+ADD CONSTRAINT profiles_pkey PRIMARY KEY (id)
+
+### teachers
+ADD CONSTRAINT teachers_pkey PRIMARY KEY (id)
+ADD CONSTRAINT teachers_profile_id_key UNIQUE (profile_id)
+
+### students
+ADD CONSTRAINT students_pkey PRIMARY KEY (id)
+ADD CONSTRAINT students_profile_id_key UNIQUE (profile_id)
+ADD CONSTRAINT students_school_year_grade_class_number_student_number_key UNIQUE (school_year, grade, class_number, student_number)
+ADD CONSTRAINT students_school_year_student_code_key UNIQUE (school_year, student_code)
+ADD CONSTRAINT students_student_login_id_key UNIQUE (student_login_id)
+
+### student_roster
+ADD CONSTRAINT student_roster_pkey PRIMARY KEY (id)
+ADD CONSTRAINT student_roster_school_year_student_code_key UNIQUE (school_year, student_code)
+
+### school_classes
+ADD CONSTRAINT school_classes_grade_class_number_key UNIQUE (grade, class_number)
+ADD CONSTRAINT school_classes_pkey PRIMARY KEY (id)
+
+### teacher_permissions
+ADD CONSTRAINT teacher_permissions_pkey PRIMARY KEY (id)
+ADD CONSTRAINT teacher_permissions_teacher_id_subject_grade_class_number_key UNIQUE (teacher_id, subject, grade, class_number)
+
+### teacher_subject_permissions
+ADD CONSTRAINT teacher_subject_permissions_pkey PRIMARY KEY (id)
+ADD CONSTRAINT teacher_subject_permissions_profile_id_subject_key UNIQUE (profile_id, subject)
+
+### class_subject_permissions
+ADD CONSTRAINT class_subject_permissions_grade_class_number_subject_key UNIQUE (grade, class_number, subject)
+ADD CONSTRAINT class_subject_permissions_pkey PRIMARY KEY (id)
+
+### activities
+ADD CONSTRAINT activities_pkey PRIMARY KEY (id)
+ADD CONSTRAINT activities_slug_key UNIQUE (slug)
+
+### sessions
+ADD CONSTRAINT sessions_join_code_key UNIQUE (join_code)
+ADD CONSTRAINT sessions_pkey PRIMARY KEY (id)
+
+### activity_responses
+ADD CONSTRAINT activity_responses_pkey PRIMARY KEY (id)
+
+### reflection_priority
+ADD CONSTRAINT reflection_priority_activity_response_id_key UNIQUE (activity_response_id)
+ADD CONSTRAINT reflection_priority_pkey PRIMARY KEY (id)
+
+### teacher_student_notes
+ADD CONSTRAINT teacher_student_notes_pkey PRIMARY KEY (teacher_profile_id, student_id)
+
+### sebteuk_drafts
+ADD CONSTRAINT sebteuk_drafts_pkey PRIMARY KEY (id)
+
+============================================================
+[4. 핵심 테이블 관련 UNIQUE INDEX]
+============================================================
+
+관련 UNIQUE INDEX를 찾지 못했습니다.

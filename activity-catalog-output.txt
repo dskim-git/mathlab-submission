@@ -1,0 +1,313 @@
+﻿// 誘몃땲?쒕룞 移댄깉濡쒓렇 ??援먭낵쨌?⑥썝蹂꾨줈 臾띠뼱 肄섑뀗痢?釉붾줉 ?몄쭛湲??쒕∼?ㅼ슫???쒖떆.
+// 洹몃９쨌?쒖꽌??components/activities/registry.ts ??import 洹몃９ 二쇱꽍怨??숈씪 援ъ“.
+// (?⑥썝 ?좎꽕/?쒕룞 ?댁떇 ???묒そ ?④퍡 媛깆떊.)
+
+export type ActivityGroup = {
+  subject: string;
+  unit?: string;
+  slugs: string[];
+};
+
+export const ACTIVITY_CATALOG: ActivityGroup[] = [
+  {
+    subject: "湲고?",
+    unit: "?꾩떆 ?쒕??덉씠??,
+    slugs: ["probability-simulator"],
+  },
+  {
+    subject: "怨듯넻?섑븰1",
+    unit: "1-1 ?ㅽ빆?앹쓽 ?곗궛",
+    slugs: [
+      "common/mini/poly_sort_game",
+      "common/mini/poly_add_sub_game",
+      "common/mini/poly_mul_expand",
+      "common/mini/algebra_tile_formulas",
+      "common/mini/gelosia_mul",
+      "common/mini/synthetic_div_principle",
+      "common/mini/remainder_same_expressions",
+      "common/mini/synthetic_div_spreadsheet",
+      "common/mini/gelosia_div",
+    ],
+  },
+  {
+    subject: "怨듯넻?섑븰1",
+    unit: "1-2 ?섎㉧吏?뺣━? ?몄닔遺꾪빐",
+    slugs: [
+      "common/mini/identity_game",
+      "common/mini/undefined_coefficients",
+      "common/mini/power_remainder_booster",
+      "common/mini/factor_candidate_radar",
+      "common/mini/prime_composite_lock",
+      "common/mini/factor_pathfinder_arcade",
+    ],
+  },
+  {
+    subject: "怨듯넻?섑븰1",
+    unit: "2-1 蹂듭냼?섏? ?댁감諛⑹젙??,
+    slugs: [
+      "common/mini/complex_number_terms",
+      "common/mini/complex_arithmetic_game",
+      "common/mini/imaginary_unit_cycle",
+      "common/mini/negative_sqrt_trap",
+      "common/mini/conjugate_roots_explorer",
+      "common/mini/vieta_roots_game",
+    ],
+  },
+  {
+    subject: "怨듯넻?섑븰1",
+    unit: "2-2 ?댁감諛⑹젙?앷낵 ?댁감?⑥닔",
+    slugs: [
+      "common/mini/quad_func_equation_explorer",
+      "common/mini/quad_line_position_explorer",
+      "common/mini/quad_maxmin_explorer",
+      "common/mini/quad_maxmin_reallife",
+      "common/mini/quad_bridge_curve_fit",
+    ],
+  },
+  {
+    subject: "怨듯넻?섑븰1",
+    unit: "2-3 ?щ윭 媛吏 諛⑹젙?앷낵 遺?깆떇",
+    slugs: [
+      "common/mini/cubic_quartic_equation_explorer",
+      "common/mini/equation_history_flash",
+      "common/mini/omega_law_explorer",
+      "common/mini/babylonian_cubic_solver",
+      "common/mini/simultaneous_quadratic_quiz",
+      "common/mini/linear_ineq_system_explorer",
+      "common/mini/abs_value_ineq_explorer",
+      "common/mini/quad_ineq_graph_explorer",
+      "common/mini/quad_ineq_maxmin_reallife",
+    ],
+  },
+  {
+    subject: "怨듯넻?섑븰1",
+    unit: "3-1 寃쎌슦????,
+    slugs: [
+      "common/mini/dice_counting_explorer",
+      "common/mini/addition_multiplication_rule",
+      "common/mini/permutation_reallife_explorer",
+      "common/mini/permutation_identity_explorer",
+      "common/mini/combination_reallife_explorer",
+      "common/mini/perm_comb_growth_race",
+      "common/mini/combination_identity_explorer",
+      "common/mini/combination_application_explorer",
+      "common/mini/counting_daily_sumin",
+      "common/mini/map_coloring_explorer",
+    ],
+  },
+  {
+    subject: "怨듯넻?섑븰1",
+    unit: "4-1 ?됰젹",
+    slugs: [
+      "common/mini/matrix_pixel_explorer",
+      "common/mini/matrix_equality_game",
+      "common/mini/matrix_ops_explore",
+      "common/mini/matrix_mul_reallife",
+      "common/mini/matrix_card_dice_game",
+      "common/mini/matrix_cipher_explorer",
+      "common/mini/matrix_population_migration",
+    ],
+  },
+  {
+    subject: "怨듯넻?섑븰2",
+    unit: "1-1 ?됰㈃醫뚰몴쨌?좊텇???대텇",
+    slugs: [
+      "common2/mini/two_point_distance",
+      "common2/mini/internal_division_lab",
+      "common2/mini/centroid_lab",
+      "common2/mini/block_stacking_lab",
+    ],
+  },
+  {
+    subject: "寃쎌젣?섑븰",
+    unit: "1-1 ?앺솢 ??寃쎌젣吏??,
+    slugs: ["economics/mini/stock_index_lab", "economics/mini/gdp_growth_lab", "economics/mini/percentage_point_lab", "economics/mini/employment_lab"],
+  },
+  {
+    subject: "寃쎌젣?섑븰",
+    unit: "1-2 ?섏쑉",
+    slugs: ["economics/mini/exchange_rate_lab", "economics/mini/exchange_impact_lab", "economics/mini/bigmac_index_lab", "economics/mini/exchange_smart_lab"],
+  },
+  {
+    subject: "寃쎌젣?섑븰",
+    unit: "1-3 ?멸툑",
+    slugs: ["economics/mini/tax_lab", "economics/mini/tax_rates_lab", "economics/mini/income_tax_lab", "economics/mini/corporate_tax_lab", "economics/mini/excise_tax_lab"],
+  },
+  {
+    subject: "?뺣쪧怨쇳넻怨?,
+    unit: "1-1 ?쒖뿴怨?議고빀",
+    slugs: [
+      "probability_new/mini/rep_perm_password",
+      "probability_new/mini/rep_perm_morse",
+      "probability_new/mini/rep_perm_tiles",
+      "probability_new/mini/rep_perm_dice",
+      "probability_new/mini/tricolor_flag_perm",
+      "probability_new/mini/cube_path_perm",
+      "probability_new/mini/word_diamond_perm",
+      "probability_new/mini/rep_comb_stars_bars",
+      "probability_new/mini/poly_expand_term_count",
+      "probability_new/mini/function_count_lab",
+    ],
+  },
+  {
+    subject: "?뺣쪧怨쇳넻怨?,
+    unit: "1-2 ?댄빆?뺣━",
+    slugs: [
+      "probability_new/mini/binomial_coeff_viz",
+      "probability_new/mini/binomial_theorem_apply",
+      "probability_new/mini/galton_board",
+      "probability_new/mini/pascal_triangle_properties",
+      "probability_new/mini/polygon_count_circles",
+      "probability_new/mini/pascal_fractal",
+      "probability_new/mini/morra_game",
+    ],
+  },
+  {
+    subject: "?뺣쪧怨쇳넻怨?,
+    unit: "2-1 ?뺣쪧??媛쒕뀗怨??쒖슜",
+    slugs: [
+      "probability_new/mini/trial_event_vocab_game",
+      "probability_new/mini/weird_dice_sim",
+      "probability_new/mini/statistical_prob_sim",
+      "probability_new/mini/stat_prob_experiment",
+      "probability/mini/dice_lab",
+      "probability_new/mini/buffon_needle_mini",
+      "probability_new/mini/bertrand_paradox_mini",
+      "probability_new/mini/prob_basic_properties",
+    ],
+  },
+  {
+    subject: "?뺣쪧怨쇳넻怨?,
+    unit: "2-1-2 ?뺣쪧???㏃뀍?뺣━",
+    slugs: [
+      "probability_new/mini/prob_addition_theorem",
+      "probability_new/mini/birthday_paradox_mini",
+      "probability_new/mini/simpsons_paradox_mini",
+    ],
+  },
+  {
+    subject: "?뺣쪧怨쇳넻怨?,
+    unit: "2-2-1 議곌굔遺?뺣쪧",
+    slugs: [
+      "probability/mini/odd_prime_conditional",
+      "probability_new/mini/conditional_prob_explorer",
+      "probability_new/mini/bayes_theorem_mini",
+      "probability/mini/monty_hall_mini",
+      "probability_new/mini/nontransitive_dice",
+    ],
+  },
+  {
+    subject: "?뺣쪧怨쇳넻怨?,
+    unit: "2-2-2 ?ш굔???낅┰怨?醫낆냽",
+    slugs: [
+      "probability_new/mini/independence_vs_exclusive",
+      "probability_new/mini/de_mere_letter",
+      "probability_new/mini/independent_trial_apply",
+      "probability_new/mini/random_response_survey",
+      "probability_new/mini/monte_carlo_sim",
+    ],
+  },
+  {
+    subject: "?뺣쪧怨쇳넻怨?,
+    unit: "3-1 ?뺣쪧遺꾪룷",
+    slugs: [
+      "probability_new/mini/rv_classify_game",
+      "probability_new/mini/distribution_zoo",
+      "probability_new/mini/seunggyeongdo_sim",
+      "probability_new/mini/axb_number_line_lab",
+      "probability_new/mini/rv_mean_var_lab",
+      "probability_new/mini/rv_spreadsheet_lab",
+      "probability_new/mini/binomial_mean_var_explorer",
+      "probability_new/mini/binomial_graph_sim",
+      "probability_new/mini/lln_binomial_simple",
+      "probability_new/mini/hardy_weinberg_mini",
+      "probability_new/mini/normal_compare_p5",
+      "probability_new/mini/std_normal_table_quiz",
+      "probability_new/mini/binom_normal_approx",
+    ],
+  },
+  {
+    subject: "?뺣쪧怨쇳넻怨?,
+    unit: "3-2 ?듦퀎??異붿젙",
+    slugs: [
+      "probability_new/mini/census_or_sample_quiz",
+      "probability_new/mini/random_sampling_lab",
+      "probability_new/mini/sampling_methods_lab",
+      "probability_new/mini/pop_sample_mean_lab",
+      "probability_new/mini/sample_variance_n1_lab",
+      "probability_new/mini/sample_mean_dist_lab",
+      "probability_new/mini/sampling_mean_relation_lab",
+      "probability_new/mini/ci_confidence_tradeoff_lab",
+      "probability_new/mini/ci_meaning_lab",
+      "probability_new/mini/ci_length_factors_lab",
+      "probability_new/mini/sample_proportion_dist_lab",
+      "probability_new/mini/ci_proportion_lab",
+      "probability_new/mini/ci_proportion_news_lab",
+    ],
+  },
+  {
+    subject: "?뺣쪧怨쇳넻怨?,
+    unit: "X 援먯쑁怨쇱젙 ??,
+    slugs: [
+      "probability/mini/circular_perm_anchor_p5",
+      "probability/mini/polygon_edge_arrangements_p5",
+    ],
+  },
+  {
+    subject: "?곸옱",
+    unit: "1 湲곗씠???뚯닔???멸퀎",
+    slugs: [
+      "gifted/sieve_eratosthenes",
+      "gifted/multiplicative_functions",
+      "gifted/zeta_explorer",
+      "gifted/zeta_arithmetic",
+    ],
+  },
+  {
+    subject: "?곸옱",
+    unit: "2 ?쒖뼱??ㅽ궎 ?쇨컖?뺢낵 移댁삤??寃뚯엫",
+    slugs: [
+      "gifted/double_pendulum",
+      "gifted/lorenz_butterfly",
+      "gifted/lorenz_attractor",
+      "gifted/fractal_dimensions",
+      "gifted/sierpinski_props",
+      "gifted/chaosgame_address",
+      "etc/chaosgame",
+      "gifted/galton_board",
+      "gifted/pascal_triangle_props",
+      "gifted/pascal_fractal",
+    ],
+  },
+  {
+    subject: "?곸옱",
+    unit: "3 ?ъ쭊怨?洹몃┝???쒖슜???쒖꽑",
+    slugs: [
+      "gifted/vanishing_point_draw",
+      "gifted/measuring_point_distance",
+      "gifted/ambassadors_skull",
+      "gifted/perspective_projection",
+      "gifted/harmonic_perspective",
+      "gifted/trinity_distance",
+    ],
+  },
+  {
+    subject: "?곸옱",
+    unit: "4 ?묐룄 寃뚯엫",
+    slugs: [
+      "gifted/euclidea_warmup",
+      "gifted/euclidea_tool_steps",
+      "gifted/euclidea_bingo",
+    ],
+  },
+];
+
+/** 移댄깉濡쒓렇 ?꾩껜?먯꽌 ?깅줉???щ윭洹?set. */
+export function getAllCatalogSlugs(): Set<string> {
+  const s = new Set<string>();
+  for (const g of ACTIVITY_CATALOG) {
+    for (const slug of g.slugs) s.add(slug);
+  }
+  return s;
+}
+
