@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // 휴대용 실행 패키지 산출물 — standalone 빌드 결과와 번들된 node_modules 라
+    // 소스가 아니다. 검사 대상에서 제외한다.
+    "portable/**",
   ]),
 ]);
 

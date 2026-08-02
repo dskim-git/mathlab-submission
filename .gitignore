@@ -20,6 +20,14 @@
 # production
 /build
 
+# 휴대용 실행 패키지 (standalone 산출물 + 동봉 Node.js + .env.local 사본)
+/portable/
+/runtime/
+mathlab-server.log
+
+# 진입점 실행 파일 빌드 산출물 (scripts\build-launcher.ps1 로 재생성)
+/scripts/*.exe
+
 # misc
 .DS_Store
 *.pem
